@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>miMind Web - Mapa Mental Completo</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
@@ -24,6 +24,15 @@
     </div>
 
     <div class="header-actions">
+      <button id="btnMaps" class="tool-btn" title="Meus mapas (salvos automaticamente)">
+        <i class="fa-solid fa-folder-open"></i> <span>Mapas</span>
+      </button>
+      <button id="btnProps" class="tool-btn" title="Propriedades do nó e do mapa">
+        <i class="fa-solid fa-sliders"></i> <span>Propriedades</span>
+      </button>
+
+      <div class="divider"></div>
+
       <!-- Ações rápidas de nó -->
       <button id="btnChild" class="tool-btn" title="Adicionar Filho (Tab)">
         <i class="fa-solid fa-code-branch"></i> <span>Filho</span>
@@ -67,6 +76,9 @@
       <a href="traco-livre/index.html" class="tool-btn" title="Abrir o quadro de desenho Traço Livre" style="text-decoration:none;">
         <i class="fa-solid fa-pen-nib"></i> <span>Desenhar</span>
       </a>
+      <button id="btnPresent" class="tool-btn" title="Modo apresentação (passo a passo)">
+        <i class="fa-solid fa-play"></i> <span>Apresentar</span>
+      </button>
 
       <div class="divider"></div>
 
@@ -77,9 +89,195 @@
       <button id="btnImport" class="tool-btn" title="Importar JSON">
         <i class="fa-solid fa-folder-open"></i> <span>Abrir</span>
       </button>
-      <input type="file" id="fileInput" accept=".json" style="display: none;">
+      <input type="file" id="fileInput" accept=".json,.mm,.opml,.md,.csv,.xml" style="display: none;">
+      <input type="file" id="nodeImageInput" accept="image/*" style="display: none;">
     </div>
   </header>
+
+  <!-- Painel de Propriedades (nó / mapa) -->
+  <aside id="propsPanel" class="props-panel">
+    <div class="props-head">
+      <div class="props-tabs">
+        <button type="button" class="props-tab active" data-ptab="node">Nó</button>
+        <button type="button" class="props-tab" data-ptab="map">Mapa</button>
+      </div>
+      <button type="button" id="btnCloseProps" class="btn-close" title="Fechar painel">&times;</button>
+    </div>
+    <p id="propsHint" class="props-hint"></p>
+
+    <div id="paneNode" class="props-pane active">
+      <p id="propsEmpty" class="props-empty">Selecione um nó no mapa para editar suas propriedades.<br><br>Dica: segure <kbd>Shift</kbd> e clique em vários nós para estilizar todos de uma vez.</p>
+      <div id="propsBody">
+        <div class="pp-actions">
+          <button type="button" id="ppChild" class="pp-btn"><i class="fa-solid fa-code-branch"></i> Filho</button>
+          <button type="button" id="ppSibling" class="pp-btn"><i class="fa-solid fa-plus"></i> Irmão</button>
+          <button type="button" id="ppDuplicate" class="pp-btn"><i class="fa-solid fa-copy"></i> Duplicar</button>
+          <button type="button" id="ppCopy" class="pp-btn"><i class="fa-regular fa-clipboard"></i> Copiar</button>
+          <button type="button" id="ppPaste" class="pp-btn"><i class="fa-solid fa-paste"></i> Colar</button>
+          <button type="button" id="ppDelete" class="pp-btn text-danger"><i class="fa-solid fa-trash-can"></i> Excluir</button>
+          <button type="button" id="ppFloat" class="pp-btn"><i class="fa-solid fa-feather"></i> Nó flutuante</button>
+          <button type="button" id="ppRelate" class="pp-btn"><i class="fa-solid fa-link"></i> Relacionar</button>
+          <button type="button" id="ppUp" class="pp-btn"><i class="fa-solid fa-arrow-up"></i> Subir</button>
+          <button type="button" id="ppDown" class="pp-btn"><i class="fa-solid fa-arrow-down"></i> Descer</button>
+          <button type="button" id="ppCollapse" class="pp-btn"><i class="fa-solid fa-folder-tree"></i> Recolher ramos</button>
+        </div>
+
+        <div id="relationBox" class="pp-relation hidden">
+          <label>Conexão selecionada</label>
+          <input type="text" id="ppRelationLabel" class="pp-input" placeholder="Rótulo da conexão (opcional)">
+          <button type="button" id="ppRelationDelete" class="pp-btn text-danger wide-btn">Excluir conexão</button>
+        </div>
+
+        <h4 class="pp-title">Aparência</h4>
+        <div class="pp-row">
+          <label>Cor de fundo</label>
+          <input type="color" id="ppBgColor" value="#4361EE">
+        </div>
+        <div class="pp-row">
+          <label>Cor do texto</label>
+          <input type="color" id="ppTextColor" value="#ffffff">
+        </div>
+        <div class="pp-row">
+          <label>Formato</label>
+          <select id="ppShape" class="pp-select">
+            <option value="rounded">Arredondado</option>
+            <option value="pill">Cápsula</option>
+            <option value="rectangle">Retângulo</option>
+            <option value="ellipse">Elipse</option>
+            <option value="diamond">Losango</option>
+            <option value="hexagon">Hexágono</option>
+            <option value="cloud">Nuvem</option>
+            <option value="star">Estrela</option>
+            <option value="heart">Coração</option>
+            <option value="circle">Círculo</option>
+            <option value="underline">Sublinhado</option>
+          </select>
+        </div>
+        <div class="pp-row">
+          <label>Fonte (<output id="ppFontSizeOut">14px</output>)</label>
+          <input type="range" id="ppFontSize" min="11" max="28" step="1" value="14">
+        </div>
+        <div class="pp-toggles">
+          <button type="button" id="ppBold" class="pp-toggle" title="Negrito"><strong>B</strong></button>
+          <button type="button" id="ppItalic" class="pp-toggle" title="Itálico"><em>I</em></button>
+          <button type="button" id="ppUnderline" class="pp-toggle" title="Sublinhado"><u>U</u></button>
+        </div>
+        <p class="pp-note">Cor, formato e fonte valem para todos os nós selecionados (Shift + clique).</p>
+
+        <h4 class="pp-title">Conteúdo</h4>
+        <div class="pp-rowcol">
+          <label>Ícone</label>
+          <div class="emoji-row" id="ppEmojiRow">
+            <button type="button" data-emoji="⭐">⭐</button><button type="button" data-emoji="💡">💡</button><button type="button" data-emoji="🎯">🎯</button><button type="button" data-emoji="📌">📌</button><button type="button" data-emoji="🚩">🚩</button><button type="button" data-emoji="✅">✅</button><button type="button" data-emoji="📚">📚</button><button type="button" data-emoji="💻">💻</button><button type="button" data-emoji="🎨">🎨</button><button type="button" data-emoji="💰">💰</button><button type="button" data-emoji="">⌫</button>
+          </div>
+        </div>
+        <div class="pp-row">
+          <label>Imagem</label>
+          <span class="pp-inline-btns">
+            <button type="button" id="ppImageBtn" class="pp-btn small-btn"><i class="fa-solid fa-image"></i> Anexar</button>
+            <button type="button" id="ppImageRemove" class="pp-btn small-btn text-danger hidden">Remover</button>
+          </span>
+        </div>
+        <img id="ppImagePreview" class="pp-preview hidden" alt="Imagem do nó">
+        <div class="pp-rowcol">
+          <label>Link</label>
+          <span class="pp-inline-input">
+            <input type="url" id="ppLinkInput" class="pp-input" placeholder="https://...">
+            <a id="ppLinkOpen" class="pp-btn small-btn hidden" href="#" target="_blank" rel="noopener">Abrir</a>
+          </span>
+        </div>
+        <div class="pp-rowcol">
+          <label>Notas</label>
+          <textarea id="ppNotes" class="pp-textarea" rows="4" placeholder="Anotações deste nó (aparecem no selo ✎)..."></textarea>
+        </div>
+
+        <h4 class="pp-title">Checklist do nó</h4>
+        <div id="ppCheckList" class="pp-checklist"></div>
+        <div class="pp-check-add">
+          <input type="text" id="ppCheckInput" class="pp-input" placeholder="Novo item da checklist">
+          <button type="button" id="ppCheckAdd" class="pp-btn small-btn">Adicionar</button>
+        </div>
+
+        <h4 class="pp-title">Tarefa</h4>
+        <label class="pp-checkline"><input type="checkbox" id="ppDone"> Concluído</label>
+        <div class="pp-row">
+          <label>Prioridade</label>
+          <select id="ppPriority" class="pp-select">
+            <option value="none">Nenhuma</option>
+            <option value="low">Baixa</option>
+            <option value="medium">Média</option>
+            <option value="high">Alta</option>
+          </select>
+        </div>
+        <div class="pp-row">
+          <label>Prazo</label>
+          <input type="date" id="ppDue" class="pp-input">
+        </div>
+      </div>
+    </div>
+
+    <div id="paneMap" class="props-pane">
+      <h4 class="pp-title">Layout do mapa</h4>
+      <div class="seg-row" id="layoutSeg">
+        <button type="button" class="seg-btn active" data-layout="balanced">Equilibrado</button>
+        <button type="button" class="seg-btn" data-layout="right">Só direita</button>
+        <button type="button" class="seg-btn" data-layout="down">Árvore ↓</button>
+      </div>
+      <p class="pp-note">Equilibrado = ramos dos dois lados (estilo miMind clássico).</p>
+
+      <h4 class="pp-title">Fundo do mapa</h4>
+      <div class="swatches" id="ppBgSwatches">
+        <button type="button" data-bg="#f8fafc" style="background:#f8fafc" title="Claro"></button>
+        <button type="button" data-bg="#ffffff" style="background:#ffffff" title="Branco"></button>
+        <button type="button" data-bg="#fff7ed" style="background:#fff7ed" title="Papel"></button>
+        <button type="button" data-bg="#ecfdf5" style="background:#ecfdf5" title="Menta"></button>
+        <button type="button" data-bg="#eff6ff" style="background:#eff6ff" title="Céu"></button>
+        <button type="button" data-bg="#1e293b" style="background:#1e293b" title="Grafite"></button>
+        <button type="button" data-bg="#0f172a" style="background:#0f172a" title="Noite"></button>
+      </div>
+
+      <h4 class="pp-title">Linhas</h4>
+      <div class="pp-row">
+        <label>Estilo</label>
+        <select id="ppLineStyle" class="pp-select">
+          <option value="curve">Curva</option>
+          <option value="straight">Reta</option>
+          <option value="elbow">Cantos (cotovelo)</option>
+        </select>
+      </div>
+      <label class="pp-checkline"><input type="checkbox" id="ppDashed"> Linhas tracejadas</label>
+
+      <h4 class="pp-title">Buscar no mapa</h4>
+      <div class="pp-check-add">
+        <input type="text" id="ppSearch" class="pp-input" placeholder="Texto do nó...">
+        <button type="button" id="ppSearchBtn" class="pp-btn small-btn">Achar</button>
+      </div>
+      <p class="pp-note" id="ppSearchInfo">Acha e centraliza cada nó com o texto. <kbd>Ctrl+F</kbd> abre aqui.</p>
+
+      <h4 class="pp-title">Ações do mapa</h4>
+      <div class="pp-actions">
+        <button type="button" id="ppFitMap" class="pp-btn"><i class="fa-solid fa-expand"></i> Enquadrar tudo</button>
+        <button type="button" id="ppPresentMap" class="pp-btn"><i class="fa-solid fa-play"></i> Apresentar</button>
+      </div>
+
+      <h4 class="pp-title">Modelos (novo mapa)</h4>
+      <p class="pp-note">Mapas novos nascem em branco; modelo só se você clicar:</p>
+      <div class="pp-actions">
+        <button type="button" class="pp-btn" data-template="blank">Em branco</button>
+        <button type="button" class="pp-btn" data-template="study">Plano de estudos</button>
+        <button type="button" class="pp-btn" data-template="project">Projeto</button>
+        <button type="button" class="pp-btn" data-template="swot">SWOT</button>
+        <button type="button" class="pp-btn" data-template="task">Tarefas</button>
+      </div>
+    </div>
+  </aside>
+
+  <div id="presentBar" class="present-bar hidden">
+    <button type="button" id="btnPresentPrev" title="Nó anterior"><i class="fa-solid fa-chevron-left"></i></button>
+    <span id="presentInfo">1/1</span>
+    <button type="button" id="btnPresentNext" title="Próximo nó"><i class="fa-solid fa-chevron-right"></i></button>
+    <button type="button" id="btnPresentExit" title="Sair da apresentação"><i class="fa-solid fa-xmark"></i></button>
+  </div>
 
   <!-- Painel de Canvas Principal -->
   <main class="canvas-container" id="canvasContainer">
@@ -102,6 +300,7 @@
       <span id="zoomPercent">100%</span>
       <button id="btnZoomOut" title="Diminuir Zoom"><i class="fa-solid fa-minus"></i></button>
       <button id="btnCenter" title="Centralizar Mapa"><i class="fa-solid fa-compress"></i></button>
+      <button id="btnFit" title="Enquadrar mapa inteiro"><i class="fa-solid fa-expand"></i></button>
     </div>
 
     <!-- Menu Flutuante de Formatos -->
@@ -109,6 +308,12 @@
       <button data-shape="rounded"><i class="fa-regular fa-square"></i> Arredondado</button>
       <button data-shape="pill"><i class="fa-solid fa-capsules"></i> Cápsula (miMind)</button>
       <button data-shape="rectangle"><i class="fa-solid fa-square"></i> Retângulo</button>
+      <button data-shape="ellipse"><i class="fa-regular fa-circle"></i> Elipse</button>
+      <button data-shape="diamond"><i class="fa-solid fa-diamond"></i> Losango</button>
+      <button data-shape="hexagon"><i class="fa-solid fa-hexagon"></i> Hexágono</button>
+      <button data-shape="cloud"><i class="fa-solid fa-cloud"></i> Nuvem</button>
+      <button data-shape="star"><i class="fa-solid fa-star"></i> Estrela</button>
+      <button data-shape="heart"><i class="fa-solid fa-heart"></i> Coração</button>
       <button data-shape="underline"><i class="fa-solid fa-minus"></i> Linha / Sublinhado</button>
       <button data-shape="circle"><i class="fa-regular fa-circle"></i> Círculo</button>
     </div>
@@ -138,11 +343,61 @@
               <strong>Arquivo miMind JSON</strong>
               <small>Salva tudo para editar depois</small>
             </button>
+            <button id="exportMD" class="export-btn">
+              <i class="fa-solid fa-list-ul"></i>
+              <strong>Markdown (.md)</strong>
+              <small>Esboço em lista hierárquica</small>
+            </button>
+            <button id="exportOPML" class="export-btn">
+              <i class="fa-solid fa-diagram-project"></i>
+              <strong>OPML (.opml)</strong>
+              <small>Compatível com outros apps de mapas</small>
+            </button>
+            <button id="exportMM" class="export-btn">
+              <i class="fa-solid fa-file-code"></i>
+              <strong>FreeMind (.mm)</strong>
+              <small>Formato clássico de mapas mentais</small>
+            </button>
+            <button id="exportHTML" class="export-btn">
+              <i class="fa-solid fa-globe"></i>
+              <strong>Página HTML</strong>
+              <small>Abre em qualquer navegador, sem o app</small>
+            </button>
+            <button id="exportCSV" class="export-btn">
+              <i class="fa-solid fa-table"></i>
+              <strong>Planilha CSV</strong>
+              <small>Uma linha por nó, com o caminho completo</small>
+            </button>
           </div>
         </div>
       </div>
     </div>
   </main>
+
+  <!-- Modal Meus Mapas -->
+  <div id="mapsModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-folder-open"></i> Meus Mapas</h3>
+        <button class="btn-close" id="btnCloseMaps">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Salvos automaticamente neste aparelho. Toque num mapa para abrir.</p>
+        <div id="folderChips" class="folder-chips"></div>
+        <div id="mapsList" class="maps-list"></div>
+        <div class="new-map-row">
+          <input type="text" id="newMapFolder" class="pp-input" placeholder="Pasta do novo mapa (opcional)">
+        </div>
+        <div class="new-map-templates">
+          <button type="button" class="pp-btn" data-newmap="blank">+ Novo em branco</button>
+          <button type="button" class="pp-btn" data-newmap="study">Modelo: estudos</button>
+          <button type="button" class="pp-btn" data-newmap="project">Modelo: projeto</button>
+          <button type="button" class="pp-btn" data-newmap="swot">Modelo: SWOT</button>
+          <button type="button" class="pp-btn" data-newmap="task">Modelo: tarefas</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Rodapé / Dicas de atalho -->
   <footer class="app-footer">
@@ -153,9 +408,13 @@
       <span><kbd>Del</kbd> Excluir</span>
       <span><kbd>Espaço + Arrastar</kbd> Panorâmica</span>
       <span><kbd>Ctrl + Scroll</kbd> Zoom</span>
+      <span><kbd>Ctrl+D</kbd> Duplicar</span>
+      <span><kbd>Ctrl+C/V</kbd> Copiar nó</span>
+      <span><kbd>F2</kbd> Editar</span>
+      <span><kbd>Ctrl+F</kbd> Buscar</span>
     </div>
   </footer>
 
-  <script src="script.js"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>

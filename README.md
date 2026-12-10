@@ -42,6 +42,16 @@ A página inicial (`index.html`) é o hub das ferramentas:
 
 As ferramentas abrem **em branco**: o mapa mental começa só com o nó central vazio (duplo clique para escrever, `Tab` para o primeiro ramo) e o quadro de desenho começa sem nenhum desenho de exemplo.
 
+### MindPulse completo (estilo miMind)
+- **Vários mapas** salvos automaticamente no aparelho, organizados por **pastas**, com renomear/duplicar/excluir.
+- **Layouts**: equilibrado (dois lados), só direita e árvore para baixo; **temas de fundo** (claro, papel, menta, grafite, noite) e linhas **curvas, retas ou em cotovelo**, tracejadas ou não.
+- **Formatos de nó**: cápsula, arredondado, retângulo, elipse, losango, hexágono, nuvem, estrela, coração, círculo e sublinhado.
+- **Nó rico**: cor de fundo e de texto, fonte (tamanho, negrito, itálico, sublinhado), **ícone/emoji**, **imagem anexada**, **link**, **notas**, **checklist** marcável, **concluído**, **prioridade** e **prazo**.
+- **Conexões entre nós** (linhas tracejadas com rótulo), **nós flutuantes** arrastáveis, arrastar e soltar em cima de outro nó para **reanexar** como filho, **seleção múltipla** (Shift) para estilizar vários nós, duplicar/copiar/colar, reordenar e recolher/expandir ramos.
+- **Buscar** qualquer texto no mapa, enquadrar tudo, **modo apresentação** passo a passo e **modelos** (blank, estudos, projeto, SWOT, tarefas).
+- **Importar/exportar**: JSON, PNG, SVG, Markdown, OPML, FreeMind (.mm), HTML e CSV.
+- Pinça de dois dedos para zoom no celular.
+
 ---
 
 ## 🛠️ Como Executar Localmente
@@ -58,3 +68,16 @@ npx serve .
 ## 🌐 Publicação no GitHub Pages
 
 Este repositório pode ser ativado diretamente no **GitHub Pages** nas configurações do repositório (`Settings > Pages > Branch: main`) para rodar online gratuitamente!
+
+---
+
+## 📱 APK Android (celular)
+
+Cada push na `main` gera automaticamente um APK novo na aba **Releases** do repositório
+(abaixo de **Actions** dá para acompanhar o build). Para instalar no celular:
+
+1. Abra a última Release e baixe o **`SynapseSuite.apk`**.
+2. Toque no arquivo baixado e, se o Android pedir, permita instalar de fontes desconhecidas.
+3. Abra o app **Synapse Suite** — o hub com o mapa mental (MindPulse) e o quadro de desenho (Traço Livre), tudo offline.
+
+> O APK é gerado com Capacitor a partir desta mesma pasta `www` (hub + mapa mental + `traco-livre/`).
