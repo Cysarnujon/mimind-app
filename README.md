@@ -50,6 +50,7 @@ As ferramentas abrem **em branco**: o mapa mental começa só com o nó central 
 - **Conexões entre nós** (linhas tracejadas com rótulo), **nós flutuantes** arrastáveis, arrastar e soltar em cima de outro nó para **reanexar** como filho, **seleção múltipla** (Shift) para estilizar vários nós, duplicar/copiar/colar, reordenar e recolher/expandir ramos.
 - **Buscar** qualquer texto no mapa, enquadrar tudo, **modo apresentação** passo a passo e **modelos** (blank, estudos, projeto, SWOT, tarefas).
 - **Importar/exportar**: JSON, PNG, SVG, Markdown, OPML, FreeMind (.mm), HTML e CSV.
+- Ao **tocar num nó**, uma **barra de ferramentas horizontal rolável** aparece junto a ele com as ações do nó (editar, filho, irmão, duplicar, copiar, colar, excluir, cor, texto, formato, estilo, flutuar, ligar, concluir, prioridade, notas, imagem, link, checklist, recolher, subir/descer e enquadrar). A edição do texto também abre por duplo clique/duplo toque, com caixa de texto sobre o nó.
 - Pinça de dois dedos para zoom no celular.
 
 ---

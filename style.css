@@ -312,8 +312,11 @@ body {
 
 /* Popup de Formas */
 .popup-menu {
-  position: absolute;
+  position: fixed;
   top: 60px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 130px);
+  overflow-y: auto;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -322,7 +325,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  z-index: 100;
+  z-index: 150;
 }
 
 .popup-menu button {
@@ -485,7 +488,7 @@ kbd {
   color: #fff;
   border-color: var(--primary-color);
 }
-.modal-box { max-height: 92vh; overflow-y: auto; }
+.modal-box { max-height: 92vh; overflow-y: auto; max-width: calc(100vw - 24px); }
 .modal-wide { width: 560px; max-width: calc(100vw - 24px); }
 
 /* Nó: conteúdo interno empilhado (imagem, texto, selos, checklist) */
@@ -713,3 +716,41 @@ body.presenting .zoom-controls { display: none; }
   .app-footer { display: none; }
   body.presenting .app-footer { display: none; }
 }
+
+/* Barra de ferramentas do nó (horizontal rolável) + editor de texto sobre o nó */
+.node-toolbar {
+  position: fixed; z-index: 130;
+  display: flex; gap: 6px; padding: 8px;
+  max-width: calc(100vw - 16px);
+  overflow-x: auto; overflow-y: hidden;
+  background: rgba(15, 23, 42, 0.96);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.35);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.node-toolbar::-webkit-scrollbar { display: none; }
+.node-toolbar.hidden { display: none; }
+.node-toolbar button {
+  flex: 0 0 auto; min-width: 60px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 8px 8px 7px; border: none; border-radius: 10px;
+  background: rgba(255,255,255,0.08); color: #ffffff;
+  font-size: 15px; cursor: pointer;
+}
+.node-toolbar button span { font-size: 10px; font-weight: 700; line-height: 1; }
+.node-toolbar button:hover { background: rgba(255,255,255,0.18); }
+.node-toolbar button:active { transform: scale(0.96); }
+.node-toolbar button.active { background: var(--primary-color); }
+.node-toolbar button.danger { color: #fca5a5; }
+
+#nodeEditor {
+  position: fixed; z-index: 140; display: none;
+  border: 2px solid var(--primary-color); border-radius: 10px;
+  padding: 8px 10px; font-family: inherit; font-weight: 600;
+  text-align: center; resize: none; overflow: hidden; outline: none;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.3);
+  user-select: text; -webkit-user-select: text;
+  line-height: 1.3;
+}
+.mind-node.is-done { opacity: 0.82; }

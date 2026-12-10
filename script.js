@@ -38,6 +38,7 @@ class MiMindApp {
     this.selectedNodeId = null;
     this.selectedIds = new Set();
     this.selectedRelationId = null;
+    this.editingNodeId = null;
     this.clipboardNode = null;
     this.connectMode = false;
     this.connectFrom = null;
@@ -347,6 +348,7 @@ class MiMindApp {
     this.nodesLayer.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.zoom})`;
     this.connectionsGroup.setAttribute('transform', `translate(${this.panX}, ${this.panY}) scale(${this.zoom})`);
     this.zoomPercent.textContent = Math.round(this.zoom * 100) + '%';
+    this.positionNodeToolbar();
   }
 
   // Renderiza tudo (nós + conexões miMind Bézier)
@@ -396,6 +398,7 @@ class MiMindApp {
     (this.data.floating || []).forEach(f => renderNodeAndLinks(f, false));
     this.drawRelations();
     this.updatePropsPanel();
+    this.syncNodeToolbar();
   }
 
   // Desenha curva Bézier cúbica suave estilo miMind
@@ -433,40 +436,110 @@ class MiMindApp {
     this.connectionsGroup.appendChild(path);
   }
 
-  // Modo de edição de texto Inline
+  // Edição de texto do nó com textarea sobre o nó (confiável no celular;
+  // contentEditable não recebia foco/teclado de forma confiável na WebView)
   startEditing(nodeId) {
-    const nodeEl = this.nodesLayer.querySelector(`[data-id="${nodeId}"] .node-content`);
     const node = this.findNode(nodeId);
-    if (!nodeEl || !node) return;
+    const nodeEl = this.nodesLayer.querySelector(`[data-id="${nodeId}"]`);
+    const editor = document.getElementById('nodeEditor');
+    if (!node || !nodeEl || !editor) return;
 
-    nodeEl.contentEditable = true;
-    nodeEl.focus();
-
-    // Seleciona todo o texto
-    const range = document.createRange();
-    range.selectNodeContents(nodeEl);
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-
-    const finishEdit = () => {
-      nodeEl.contentEditable = false;
-      const text = nodeEl.textContent.trim();
-      if (text) {
+    this.selectSingle(nodeId);
+    this.editingNodeId = nodeId;
+    const rect = nodeEl.getBoundingClientRect();
+    editor.value = node.text || '';
+    editor.style.display = 'block';
+    editor.style.left = rect.left + 'px';
+    editor.style.top = rect.top + 'px';
+    editor.style.width = Math.max(120, rect.width) + 'px';
+    editor.style.minHeight = Math.max(38, rect.height) + 'px';
+    editor.style.backgroundColor = node.shape === 'underline' ? '#ffffff' : (node.color || '#4361EE');
+    editor.style.color = node.textColor || '#ffffff';
+    const fs = node.fontSize || (nodeId === this.data.root.id ? 17 : 14);
+    editor.style.fontSize = (fs * this.zoom) + 'px';
+    editor.style.fontWeight = node.bold ? '700' : '600';
+    editor.style.fontStyle = node.italic ? 'italic' : '';
+    editor.style.textAlign = node.align || 'center';
+    const deco = [];
+    if (node.underline) deco.push('underline');
+    editor.style.textDecoration = deco.join(' ') || 'none';
+    this.autoSizeNodeEditor();
+    this.syncNodeToolbar();
+    editor.focus();
+    editor.select();
+  }
+  autoSizeNodeEditor() {
+    const editor = document.getElementById('nodeEditor');
+    if (!editor || editor.style.display === 'none') return;
+    editor.style.height = 'auto';
+    editor.style.height = Math.max(editor.scrollHeight, 34) + 'px';
+  }
+  finishNodeEditing(cancelled = false) {
+    const editor = document.getElementById('nodeEditor');
+    if (!this.editingNodeId) {
+      if (editor) editor.style.display = 'none';
+      return;
+    }
+    const node = this.findNode(this.editingNodeId);
+    const value = editor ? editor.value : '';
+    this.editingNodeId = null;
+    if (editor) editor.style.display = 'none';
+    if (node && !cancelled) {
+      const text = value.trim();
+      if (text && text !== node.text) {
         node.text = text;
         this.saveState();
-      } else {
-        nodeEl.textContent = node.text;
+        this.recalculatePositions();
       }
-    };
+    }
+    this.render();
+  }
 
-    nodeEl.onblur = finishEdit;
-    nodeEl.onkeydown = (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        nodeEl.blur();
-      }
-    };
+  /* ===== Barra de ferramentas do nó (horizontal rolável) ===== */
+  toggleConnectMode() {
+    const node = this.primaryNode();
+    if (!node) return;
+    this.connectMode = !this.connectMode;
+    this.connectFrom = this.connectMode ? node.id : null;
+    this.setPropsHint(this.connectMode ? 'Clique no nó de destino para criar a relação...' : '');
+    this.syncNodeToolbar();
+    this.updatePropsPanel();
+  }
+  syncNodeToolbar() {
+    const bar = document.getElementById('nodeToolbar');
+    if (!bar) return;
+    const node = this.primaryNode();
+    const show = !!node && !this.editingNodeId && !document.body.classList.contains('presenting');
+    bar.classList.toggle('hidden', !show);
+    if (!show) return;
+    const relateBtn = bar.querySelector('[data-action="relate"]');
+    if (relateBtn) relateBtn.classList.toggle('active', !!this.connectMode);
+    const doneBtn = bar.querySelector('[data-action="done"]');
+    if (doneBtn) doneBtn.classList.toggle('active', !!node.done);
+    const prioBtn = bar.querySelector('[data-action="priority"]');
+    if (prioBtn) prioBtn.classList.toggle('active', !!(node.priority && node.priority !== 'none'));
+    this.positionNodeToolbar();
+  }
+  positionNodeToolbar() {
+    const bar = document.getElementById('nodeToolbar');
+    if (!bar || bar.classList.contains('hidden')) return;
+    const node = this.primaryNode();
+    if (!node) return;
+    const el = this.nodesLayer.querySelector(`[data-id="${node.id}"]`);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const bw = Math.min(bar.scrollWidth || vw, vw - 16);
+    const bh = bar.offsetHeight || 56;
+    let left = r.left + r.width / 2 - bw / 2;
+    left = Math.max(8, Math.min(left, vw - bw - 8));
+    let top = r.bottom + 10;
+    if (top + bh > vh - 8) top = r.top - bh - 10;
+    top = Math.max(64, Math.min(top, vh - bh - 8));
+    bar.style.left = left + 'px';
+    bar.style.top = top + 'px';
+    bar.style.width = bw + 'px';
   }
 
   /* ===== Dados, biblioteca de mapas e modelos ===== */
@@ -1389,6 +1462,8 @@ class MiMindApp {
     setVal('ppPriority', node.priority || 'none');
     setVal('ppDue', node.due || '');
 
+    const relatePanelBtn = document.getElementById('ppRelate');
+    if (relatePanelBtn) relatePanelBtn.classList.toggle('active', !!this.connectMode);
     const floatBtn = document.getElementById('ppFloat');
     if (floatBtn) {
       floatBtn.innerHTML = '<i class="fa-solid fa-feather"></i> ' + (this.isFloatingRoot(node.id) ? 'Fixar no mapa' : 'Nó flutuante');
@@ -1502,6 +1577,7 @@ class MiMindApp {
 
     // Panorâmica (Arrastar Canvas)
     this.container.addEventListener('mousedown', (e) => {
+      if (this.editingNodeId) this.finishNodeEditing(false);
       // Se clicou em um nó
       const nodeEl = e.target.closest('.mind-node');
       if (nodeEl) {
@@ -1568,6 +1644,112 @@ class MiMindApp {
       const nodeEl = e.target.closest('.mind-node');
       if (nodeEl) {
         this.startEditing(nodeEl.dataset.id);
+      }
+    });
+
+    // Duplo toque no nó (celular) também abre a edição
+    let lastNodeTap = { id: null, time: 0 };
+    this.nodesLayer.addEventListener('touchend', (e) => {
+      const nodeEl = e.target.closest ? e.target.closest('.mind-node') : null;
+      if (!nodeEl) return;
+      const now = Date.now();
+      const id = nodeEl.dataset.id;
+      if (lastNodeTap.id === id && now - lastNodeTap.time < 350) {
+        lastNodeTap = { id: null, time: 0 };
+        this.startEditing(id);
+      } else {
+        lastNodeTap = { id: id, time: now };
+      }
+    }, { passive: true });
+
+    // Editor de texto sobre o nó
+    const nodeEditor = document.getElementById('nodeEditor');
+    if (nodeEditor) {
+      nodeEditor.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          this.finishNodeEditing(false);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          this.finishNodeEditing(true);
+        }
+      });
+      nodeEditor.addEventListener('keyup', (e) => e.stopPropagation());
+      nodeEditor.addEventListener('input', () => this.autoSizeNodeEditor());
+      nodeEditor.addEventListener('blur', () => this.finishNodeEditing(false));
+      nodeEditor.addEventListener('pointerdown', (e) => e.stopPropagation());
+      nodeEditor.addEventListener('mousedown', (e) => e.stopPropagation());
+    }
+
+    // Barra de ferramentas do nó (horizontal rolável)
+    const nodeToolbar = document.getElementById('nodeToolbar');
+    if (nodeToolbar) nodeToolbar.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      const node = this.primaryNode();
+      if (!node && action !== 'paste') return;
+      switch (action) {
+        case 'edit': this.startEditing(node.id); break;
+        case 'child': this.addChildNode(node.id); break;
+        case 'sibling': this.addSiblingNode(node.id); break;
+        case 'duplicate': this.duplicateNode(node.id); break;
+        case 'copy': this.copyNode(node.id); break;
+        case 'paste': this.pasteNode(node ? node.id : undefined); break;
+        case 'delete':
+          this.deleteNodes((this.selectedIds && this.selectedIds.size) ? [...this.selectedIds] : [node.id]);
+          break;
+        case 'color': this.nodeColorInput.click(); break;
+        case 'textcolor': {
+          const tc = document.getElementById('ppTextColor');
+          if (tc) tc.click();
+          break;
+        }
+        case 'shape': {
+          const rect = btn.getBoundingClientRect();
+          this.shapeMenu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 210)) + 'px';
+          this.shapeMenu.style.top = Math.max(64, Math.min(rect.bottom + 6, window.innerHeight - 340)) + 'px';
+          this.shapeMenu.classList.toggle('hidden');
+          break;
+        }
+        case 'panel': this.openPropsTab('node'); break;
+        case 'float': this.setFloating(node.id); break;
+        case 'relate': this.toggleConnectMode(); break;
+        case 'done':
+          node.done = !node.done;
+          this.saveState();
+          this.render();
+          break;
+        case 'priority': {
+          const order = ['none', 'low', 'medium', 'high'];
+          const cur = Math.max(0, order.indexOf(node.priority || 'none'));
+          node.priority = order[(cur + 1) % order.length];
+          this.saveState();
+          this.render();
+          break;
+        }
+        case 'notes':
+          this.openPropsTab('node');
+          setTimeout(() => { const n = document.getElementById('ppNotes'); if (n) n.focus(); }, 60);
+          break;
+        case 'image': {
+          const inp = document.getElementById('nodeImageInput');
+          if (inp) inp.click();
+          break;
+        }
+        case 'link':
+          this.openPropsTab('node');
+          setTimeout(() => { const n = document.getElementById('ppLinkInput'); if (n) n.focus(); }, 60);
+          break;
+        case 'checklist':
+          this.openPropsTab('node');
+          setTimeout(() => { const n = document.getElementById('ppCheckInput'); if (n) n.focus(); }, 60);
+          break;
+        case 'collapse': this.toggleCollapse(node.id); break;
+        case 'up': this.moveNodeOrder(node.id, -1); break;
+        case 'down': this.moveNodeOrder(node.id, 1); break;
+        case 'fit': this.fitView(); break;
       }
     });
 
@@ -1652,8 +1834,8 @@ class MiMindApp {
     btnShape.onclick = (e) => {
       e.stopPropagation();
       const rect = btnShape.getBoundingClientRect();
-      this.shapeMenu.style.left = `${rect.left}px`;
-      this.shapeMenu.style.top = `${rect.bottom + 6}px`;
+      this.shapeMenu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 210)) + 'px';
+      this.shapeMenu.style.top = Math.max(64, Math.min(rect.bottom + 6, window.innerHeight - 340)) + 'px';
       this.shapeMenu.classList.toggle('hidden');
     };
 
@@ -1820,14 +2002,7 @@ class MiMindApp {
       this.deleteNodes(ids);
     });
     onEl('ppFloat', 'click', () => this.setFloating());
-    onEl('ppRelate', 'click', (e) => {
-      const node = this.primaryNode();
-      if (!node) return;
-      this.connectMode = !this.connectMode;
-      this.connectFrom = this.connectMode ? node.id : null;
-      e.currentTarget.classList.toggle('active', this.connectMode);
-      this.setPropsHint(this.connectMode ? 'Clique no nó de destino para criar a relação...' : '');
-    });
+    onEl('ppRelate', 'click', () => this.toggleConnectMode());
     onEl('ppUp', 'click', () => { if (this.selectedNodeId) this.moveNodeOrder(this.selectedNodeId, -1); });
     onEl('ppDown', 'click', () => { if (this.selectedNodeId) this.moveNodeOrder(this.selectedNodeId, 1); });
     onEl('ppCollapse', 'click', () => this.toggleCollapse());

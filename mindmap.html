@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>miMind Web - Mapa Mental Completo</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
@@ -272,6 +272,35 @@
     </div>
   </aside>
 
+  <!-- Barra de ferramentas do nó (aparece ao tocar/selecionar um nó; rola na horizontal) -->
+  <div id="nodeToolbar" class="node-toolbar hidden" aria-label="Ferramentas do nó">
+    <button type="button" data-action="edit"><i class="fa-solid fa-pen"></i><span>Editar</span></button>
+    <button type="button" data-action="child"><i class="fa-solid fa-code-branch"></i><span>Filho</span></button>
+    <button type="button" data-action="sibling"><i class="fa-solid fa-plus"></i><span>Irmão</span></button>
+    <button type="button" data-action="duplicate"><i class="fa-solid fa-copy"></i><span>Duplicar</span></button>
+    <button type="button" data-action="copy"><i class="fa-regular fa-clipboard"></i><span>Copiar</span></button>
+    <button type="button" data-action="paste"><i class="fa-solid fa-paste"></i><span>Colar</span></button>
+    <button type="button" data-action="delete" class="danger"><i class="fa-solid fa-trash-can"></i><span>Excluir</span></button>
+    <button type="button" data-action="color"><i class="fa-solid fa-palette"></i><span>Cor</span></button>
+    <button type="button" data-action="textcolor"><i class="fa-solid fa-a"></i><span>Texto</span></button>
+    <button type="button" data-action="shape"><i class="fa-solid fa-shapes"></i><span>Formato</span></button>
+    <button type="button" data-action="panel"><i class="fa-solid fa-sliders"></i><span>Estilo</span></button>
+    <button type="button" data-action="float"><i class="fa-solid fa-feather"></i><span>Flutuar</span></button>
+    <button type="button" data-action="relate"><i class="fa-solid fa-link"></i><span>Ligar</span></button>
+    <button type="button" data-action="done"><i class="fa-solid fa-check"></i><span>Concluir</span></button>
+    <button type="button" data-action="priority"><i class="fa-solid fa-flag"></i><span>Prioridade</span></button>
+    <button type="button" data-action="notes"><i class="fa-solid fa-note-sticky"></i><span>Notas</span></button>
+    <button type="button" data-action="image"><i class="fa-solid fa-image"></i><span>Imagem</span></button>
+    <button type="button" data-action="link"><i class="fa-solid fa-globe"></i><span>Link</span></button>
+    <button type="button" data-action="checklist"><i class="fa-solid fa-list-check"></i><span>Checklist</span></button>
+    <button type="button" data-action="collapse"><i class="fa-solid fa-folder-tree"></i><span>Recolher</span></button>
+    <button type="button" data-action="up"><i class="fa-solid fa-arrow-up"></i><span>Subir</span></button>
+    <button type="button" data-action="down"><i class="fa-solid fa-arrow-down"></i><span>Descer</span></button>
+    <button type="button" data-action="fit"><i class="fa-solid fa-expand"></i><span>Enquadrar</span></button>
+  </div>
+
+  <textarea id="nodeEditor" rows="2" spellcheck="false" aria-label="Editar texto do nó"></textarea>
+
   <div id="presentBar" class="present-bar hidden">
     <button type="button" id="btnPresentPrev" title="Nó anterior"><i class="fa-solid fa-chevron-left"></i></button>
     <span id="presentInfo">1/1</span>
@@ -415,6 +444,6 @@
     </div>
   </footer>
 
-  <script src="script.js?v=3"></script>
+  <script src="script.js?v=4"></script>
 </body>
 </html>
