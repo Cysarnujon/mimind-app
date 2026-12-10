@@ -69,7 +69,7 @@ js/
   interact.js   mouse/toque/teclado, gestos, editor de texto
   export.js     exportação PNG/SVG/JSON e importação
   ui.js         painéis de estilo/camadas/quadros, menus e janelas
-  main.js       inicialização e quadro de boas-vindas
+  main.js       inicialização (os quadros começam em branco)
 ```
 
 ## Privacidade

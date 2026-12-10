@@ -16,61 +16,20 @@ class MiMindApp {
       '#F59E0B'  // Nível 6: Âmbar
     ];
 
-    // Estado da Árvore
+    // Estado da Árvore — mapa em branco: só o nó central vazio, sem ramos de exemplo.
+    // (Duplo clique no nó central para escrever; Tab adiciona o primeiro ramo.)
     this.data = {
-      title: "Meu Mapa Mental",
+      title: "",
       root: {
         id: "root-1",
-        text: "Ideia Principal",
+        text: "",
         color: "#4361EE",
         textColor: "#ffffff",
         shape: "pill",
         x: 0,
         y: 0,
         collapsed: false,
-        children: [
-          {
-            id: "node-2",
-            text: "Planejamento",
-            color: "#3b82f6",
-            textColor: "#ffffff",
-            shape: "rounded",
-            x: 240,
-            y: -100,
-            collapsed: false,
-            children: [
-              { id: "node-2-1", text: "Metas e Prazos", color: "#60a5fa", textColor: "#ffffff", shape: "rounded", x: 440, y: -140, children: [] },
-              { id: "node-2-2", text: "Recursos Necessários", color: "#60a5fa", textColor: "#ffffff", shape: "rounded", x: 440, y: -60, children: [] }
-            ]
-          },
-          {
-            id: "node-3",
-            text: "Execução & Tarefas",
-            color: "#10b981",
-            textColor: "#ffffff",
-            shape: "rounded",
-            x: 240,
-            y: 40,
-            collapsed: false,
-            children: [
-              { id: "node-3-1", text: "Fase 1: Protótipo", color: "#34d399", textColor: "#ffffff", shape: "rounded", x: 440, y: 10, children: [] },
-              { id: "node-3-2", text: "Fase 2: Validação", color: "#34d399", textColor: "#ffffff", shape: "rounded", x: 440, y: 70, children: [] }
-            ]
-          },
-          {
-            id: "node-4",
-            text: "Revisão e Melhorias",
-            color: "#f59e0b",
-            textColor: "#ffffff",
-            shape: "rounded",
-            x: -240,
-            y: -30,
-            collapsed: false,
-            children: [
-              { id: "node-4-1", text: "Feedback de Usuários", color: "#fbbf24", textColor: "#1e293b", shape: "rounded", x: -440, y: -30, children: [] }
-            ]
-          }
-        ]
+        children: []
       }
     };
 
