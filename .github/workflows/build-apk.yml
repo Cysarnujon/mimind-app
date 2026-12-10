@@ -30,7 +30,7 @@ jobs:
       - name: Configurar e Sincronizar Capacitor
         run: |
           mkdir -p www
-          cp -r index.html mindmap.html script.js style.css www/
+          cp -r index.html mindmap.html script.js style.css traco-livre www/
           npm init -y
           npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest
           npx cap init "Synapse Suite" "com.cysarnujon.synapsesuite" --web-dir "www"

@@ -32,9 +32,19 @@ Uma aplicação web completa de mapas mentais inspirada na interface e experiên
 
 ---
 
+## 🧩 Synapse Suite — ferramentas
+
+A página inicial (`index.html`) é o hub das ferramentas:
+
+- **MindPulse** (`mindmap.html`) — o mapa mental descrito acima.
+- **Traço Livre** (`traco-livre/index.html`) — quadro de desenho infinito e original, sem nenhuma biblioteca: formas, desenho livre, setas, texto, imagens, camadas, vários quadros com salvamento automático e exportação PNG/SVG/JSON. Também dá para abrir pelo botão **Desenhar** no topo do mapa mental; o botão de casinha dentro do quadro volta ao hub.
+- **FlowCraft** e **VisionCanvas** — em breve.
+
+---
+
 ## 🛠️ Como Executar Localmente
 
-Não requer instalação de dependências pesadas! Basta abrir o arquivo `index.html` em qualquer navegador:
+Não requer instalação de dependências pesadas! Basta abrir o arquivo `index.html` em qualquer navegador (é o hub do Synapse Suite):
 
 ```bash
 # Ou inicie um servidor local se preferir

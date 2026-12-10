@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Traço Livre — Quadro de desenho</title>
+<meta name="description" content="Quadro de desenho infinito, original e sem dependências: desenhe, organize e exporte em PNG, SVG ou JSON.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237048e8'/%3E%3Cpath d='M12 42c7-18 12-20 17-8s9 12 23-6' fill='none' stroke='white' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="dark">
+
+<canvas id="board" tabindex="0" aria-label="Quadro de desenho. Use as ferramentas acima para desenhar."></canvas>
+<textarea id="textEditor" spellcheck="false" aria-label="Editar texto"></textarea>
+
+<!-- ===== Barra superior esquerda ===== -->
+<header class="topbar topbar-left glass">
+  <div class="brand" title="Traço Livre">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15"/><path d="M11 43c8-20 14-22 19-9s10 13 23-7" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/></svg>
+    </span>
+    <span class="brand-name">Traço&nbsp;Livre</span>
+  </div>
+
+  <button type="button" id="btnBoards" class="icon-btn" title="Meus quadros" aria-label="Meus quadros">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/></svg>
+  </button>
+
+  <a href="../index.html" class="icon-btn" title="Voltar ao Synapse Suite" aria-label="Voltar ao Synapse Suite" style="text-decoration:none;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 11.2 8-7 8 7"/><path d="M6.3 9.3V20h11.4V9.3"/><path d="M10 20v-5.2h4V20"/></svg>
+  </a>
+
+  <input id="boardName" class="board-name-input" type="text" value="Quadro sem título" maxlength="80" aria-label="Nome do quadro" title="Nome do quadro">
+
+  <div class="menu-anchor">
+    <button type="button" id="btnMenu" class="ghost-btn" aria-haspopup="true">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      Menu
+    </button>
+    <nav id="menuPanel" class="menu-panel glass-strong" aria-label="Menu principal">
+      <button type="button" data-action="new-board"><span>Novo quadro</span><kbd>Ctrl+N*</kbd></button>
+      <button type="button" data-action="open-boards"><span>Meus quadros</span></button>
+      <button type="button" data-action="open-json"><span>Abrir desenho (.json)</span></button>
+      <button type="button" data-action="save-json"><span>Salvar desenho</span><kbd>Ctrl+S</kbd></button>
+      <button type="button" data-action="insert-image"><span>Inserir imagem…</span></button>
+      <div class="menu-sep"></div>
+      <button type="button" data-action="export-open"><span>Exportar imagem…</span></button>
+      <button type="button" data-action="copy-png"><span>Copiar desenho (PNG)</span></button>
+      <div class="menu-sep"></div>
+      <button type="button" data-action="undo"><span>Desfazer</span><kbd>Ctrl+Z</kbd></button>
+      <button type="button" data-action="redo"><span>Refazer</span><kbd>Ctrl+Y</kbd></button>
+      <button type="button" data-action="zoom-100"><span>Zoom 100%</span><kbd>1</kbd></button>
+      <button type="button" data-action="fit"><span>Enquadrar tudo</span><kbd>0</kbd></button>
+      <div class="menu-sep"></div>
+      <button type="button" data-action="clear-all" class="danger-item"><span>Limpar quadro</span></button>
+      <p class="menu-note">* Novo quadro também pelo botão “+ Novo quadro” em Meus quadros.</p>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== Ferramentas (centro) ===== -->
+<nav class="toolbar glass" aria-label="Ferramentas de desenho">
+  <button type="button" class="tool-btn active" data-tool="select" title="Selecionar e mover (V)" aria-label="Selecionar">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 3.8 19 11.7l-5.1.6 2.2 4.7-2.4 1.1-2.2-4.6-3.9 3.7Z"/></svg>
+  </button>
+  <button type="button" class="tool-btn" data-tool="hand" title="Mover o quadro (H) — ou segure Espaço" aria-label="Mão">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12V6.2a1.4 1.4 0 0 1 2.8 0V11m0-5.5v-.7a1.4 1.4 0 0 1 2.8 0V11m0-5.4a1.4 1.4 0 0 1 2.8 0V12m0-3.4a1.4 1.4 0 0 1 2.8.3c.3 2.6-.4 6.1-1.7 8.4-1.1 2-2.7 3-5 3-2.5 0-4-.8-5.7-2.9L4.6 14c-.5-.7-.9-1.6-.2-2.2.6-.5 1.5-.3 2.1.5L8 14.5V12"/></svg>
+  </button>
+  <span class="tool-sep"></span>
+  <button type="button" class="tool-btn" data-tool="freedraw" title="Desenho livre (P)" aria-label="Desenho livre">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17.5c2.8-7.5 5.5-8.6 7.6-4.2 1.7 3.6 4.3 5.4 8.4-.8"/><path d="m14.8 3.8 4.4 4.4-8.9 8.9H5.9v-4.4Z"/></svg>
+  </button>
+  <button type="button" class="tool-btn" data-tool="eraser" title="Borracha (E)" aria-label="Borracha">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m7.2 20.2 12.1-12.1a1.8 1.8 0 0 0 0-2.6l-3.4-3.4a1.8 1.8 0 0 0-2.6 0L3.7 11.7a2 2 0 0 0 0 2.8l3.5 3.5c.8.8 2 1.2 3.1 1l6.7-1.2c.8-.2.9.8.1 1z"/><path d="M7 20h13" stroke-linecap="round"/></svg>
+  </button>
+  <span class="tool-sep"></span>
+  <button type="button" class="tool-btn" data-tool="rect" title="Retângulo (R)" aria-label="Retângulo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/></svg>
+  </button>
+  <button type="button" class="tool-btn" data-tool="ellipse" title="Elipse (O)" aria-label="Elipse">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></svg>
+  </button>
+  <button type="button" class="tool-btn" data-tool="diamond" title="Losango (D)" aria-label="Losango">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.2 20.8 12 12 20.8 3.2 12Z"/></svg>
+  </button>
+  <button type="button" class="tool-btn" data-tool="triangle" title="Triângulo" aria-label="Triângulo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.8 20.2 19.5H3.8Z"/></svg>
+  </button>
+  <button type="button" class="tool-btn" data-tool="star" title="Estrela" aria-label="Estrela">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 3.4 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6-4.3-4.2 6-.9Z"/></svg>
+  </button>
+  <span class="tool-sep"></span>
+  <button type="button" class="tool-btn" data-tool="line" title="Linha (L)" aria-label="Linha">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 19 19 5"/><circle cx="5" cy="19" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="5" r="1.6" fill="currentColor" stroke="none"/></svg>
+  </button>
+  <button type="button" class="tool-btn" data-tool="arrow" title="Seta (A)" aria-label="Seta">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5 19 5"/><path d="M9.8 4.6H19V14"/></svg>
+  </button>
+  <span class="tool-sep"></span>
+  <button type="button" class="tool-btn" data-tool="text" title="Texto (T)" aria-label="Texto">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4.5 5.5h15M12 5.5V19"/><path d="M9 19h6" stroke-width="2"/></svg>
+  </button>
+  <button type="button" id="btnImageTool" class="tool-btn" title="Inserir imagem" aria-label="Inserir imagem">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.5" fill="currentColor" stroke="none"/><path d="m4.5 18.5 5-5 3.5 3.2 2.6-2.7 3.9 3.6"/></svg>
+  </button>
+</nav>
+
+<!-- ===== Ações (direita) ===== -->
+<div class="topbar topbar-right glass">
+  <button type="button" id="btnUndo" class="icon-btn" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6 4.8 9.7a1.6 1.6 0 0 0 0 2.3l3.7 3.7"/><path d="M5 10h8a6 6 0 0 1 0 12h-2.5"/></svg>
+  </button>
+  <button type="button" id="btnRedo" class="icon-btn" title="Refazer (Ctrl+Y)" aria-label="Refazer">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 6 3.7 3.7a1.6 1.6 0 0 1 0 2.3l-3.7 3.7"/><path d="M19 10h-8a6 6 0 0 0 0 12h2.5"/></svg>
+  </button>
+  <span class="tool-sep"></span>
+  <button type="button" id="btnGridToggle" class="icon-btn active" title="Mostrar/ocultar grade (G)" aria-label="Grade">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg>
+  </button>
+  <button type="button" id="btnSnapToggle" class="icon-btn" title="Ímã: grudar desenhos na grade" aria-label="Ímã na grade">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4"/><path d="M6 4h4v5H6zM14 4h4v5h-4z" fill="currentColor" stroke="none"/></svg>
+  </button>
+  <button type="button" id="btnLayersToggle" class="icon-btn" title="Estilo e camadas" aria-label="Estilo e camadas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3.5 9 4.7-9 4.7-9-4.7Z"/><path d="m3.8 12.8 8.2 4.3 8.2-4.3"/><path d="m3.8 16.9 8.2 4.3 8.2-4.3"/></svg>
+  </button>
+  <button type="button" id="btnTheme" class="icon-btn" title="Alternar tema claro/escuro da interface" aria-label="Tema">
+    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/></svg>
+    <svg class="icon-moon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.5A8.6 8.6 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z"/></svg>
+  </button>
+  <button type="button" id="btnHelp" class="icon-btn" title="Atalhos de teclado" aria-label="Ajuda e atalhos">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M9.2 9a3 3 0 1 1 4.3 2.8c-.8.4-1.5 1-1.5 2.2"/><circle cx="12" cy="17.6" r="1.15" fill="currentColor" stroke="none"/></svg>
+  </button>
+  <span class="tool-sep"></span>
+  <button type="button" id="btnExportOpen" class="primary-btn" title="Exportar como PNG, SVG ou copiar">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M4.5 19.5h15"/></svg>
+    Exportar
+  </button>
+</div>
+
+<!-- ===== Gaveta de quadros ===== -->
+<aside id="boardsDrawer" class="drawer glass-strong" aria-label="Meus quadros">
+  <div class="drawer-head">
+    <h2>Meus quadros</h2>
+    <button type="button" id="btnCloseBoards" class="mini-btn" aria-label="Fechar" title="Fechar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <button type="button" id="btnNewBoard" class="primary-btn wide">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    Novo quadro
+  </button>
+  <div id="boardsList" class="boards-list"></div>
+  <h3 class="drawer-subtitle">Papel do quadro</h3>
+  <div id="paperSwatches" class="paper-row"></div>
+  <p class="drawer-note">Tudo fica salvo automaticamente neste navegador, sem conta e sem servidor.</p>
+  <p id="boardsInfo" class="drawer-note dim"></p>
+</aside>
+
+<!-- ===== Painel de estilo / camadas ===== -->
+<aside id="propsPanel" class="props-panel glass-strong" aria-label="Estilo e camadas">
+  <div class="props-head">
+    <div class="props-tabs" role="tablist">
+      <button type="button" class="props-tab active" data-tab="style">Estilo</button>
+      <button type="button" class="props-tab" data-tab="layers">Camadas</button>
+    </div>
+    <button type="button" id="btnCloseProps" class="mini-btn" aria-label="Fechar painel" title="Fechar painel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+
+  <div id="paneStyle" class="props-pane active">
+    <section class="props-section">
+      <h3>Traço</h3>
+      <div id="strokeSwatches" class="swatch-row"></div>
+    </section>
+    <section class="props-section">
+      <h3>Preenchimento</h3>
+      <div id="fillSwatches" class="swatch-row"></div>
+      <p class="props-hint">O primeiro quadradinho é “sem preenchimento”.</p>
+    </section>
+    <section class="props-section">
+      <h3>Espessura</h3>
+      <div id="widthSeg" class="seg-row">
+        <button type="button" class="seg-btn" data-value="1.8" title="Fino"><span class="sample-line thin"></span></button>
+        <button type="button" class="seg-btn active" data-value="3.2" title="Médio"><span class="sample-line medium"></span></button>
+        <button type="button" class="seg-btn" data-value="5.2" title="Grosso"><span class="sample-line bold"></span></button>
+      </div>
+    </section>
+    <section class="props-section">
+      <h3>Estilo do traço</h3>
+      <div id="styleSeg" class="seg-row">
+        <button type="button" class="seg-btn active" data-value="solid" title="Contínuo"><span class="sample-line solid"></span></button>
+        <button type="button" class="seg-btn" data-value="dashed" title="Tracejado"><span class="sample-line dashed"></span></button>
+        <button type="button" class="seg-btn" data-value="dotted" title="Pontilhado"><span class="sample-line dotted"></span></button>
+      </div>
+    </section>
+    <section class="props-section sliders">
+      <div class="slider-row">
+        <label for="roughRange">Efeito à mão</label>
+        <output id="roughVal">0.6</output>
+        <input type="range" id="roughRange" min="0" max="20" step="1" value="6">
+      </div>
+      <div class="slider-row">
+        <label for="opacityRange">Opacidade</label>
+        <output id="opacityVal">100%</output>
+        <input type="range" id="opacityRange" min="10" max="100" step="1" value="100">
+      </div>
+      <div class="slider-row">
+        <label for="radiusRange">Cantos</label>
+        <output id="radiusVal">14px</output>
+        <input type="range" id="radiusRange" min="0" max="40" step="1" value="14">
+      </div>
+      <div class="slider-row">
+        <label for="fontRange">Texto</label>
+        <output id="fontVal">20px</output>
+        <input type="range" id="fontRange" min="10" max="72" step="1" value="20">
+      </div>
+    </section>
+    <section class="props-section actions">
+      <button type="button" id="btnDupQuick" class="ghost-btn wide">Duplicar seleção</button>
+      <button type="button" id="btnDeleteQuick" class="ghost-btn wide danger-ghost">Excluir seleção</button>
+      <p class="props-hint">Sem seleção, o estilo vale para os próximos desenhos. Com seleção, vale para o que estiver selecionado.</p>
+    </section>
+  </div>
+
+  <div id="paneLayers" class="props-pane">
+    <div class="layers-head">
+      <span id="layersCount"></span>
+      <span class="props-hint">Clique = selecionar · 2 cliques = renomear</span>
+    </div>
+    <div id="layersList" class="layers-list"></div>
+  </div>
+</aside>
+
+<!-- ===== Barra de alinhamento ===== -->
+<div id="alignBar" class="align-bar glass" aria-label="Alinhar e organizar">
+  <button type="button" data-align="left" title="Alinhar à esquerda">Esq.</button>
+  <button type="button" data-align="center-h" title="Centralizar horizontal">Centro</button>
+  <button type="button" data-align="right" title="Alinhar à direita">Dir.</button>
+  <span class="tool-sep"></span>
+  <button type="button" data-align="top" title="Alinhar ao topo">Topo</button>
+  <button type="button" data-align="center-v" title="Centralizar vertical">Meio</button>
+  <button type="button" data-align="bottom" title="Alinhar embaixo">Base</button>
+  <span class="tool-sep"></span>
+  <button type="button" data-align="distribute-h" title="Distribuir na horizontal">Dist. H</button>
+  <button type="button" data-align="distribute-v" title="Distribuir na vertical">Dist. V</button>
+  <span class="tool-sep"></span>
+  <button type="button" id="btnAlignDup" title="Duplicar (Ctrl+D)">Duplicar</button>
+  <button type="button" id="btnAlignDel" class="danger-text" title="Excluir (Del)">Excluir</button>
+</div>
+
+<!-- ===== Zoom ===== -->
+<div class="zoom-pill glass" aria-label="Zoom">
+  <button type="button" id="btnZoomOut" class="icon-btn" title="Diminuir zoom (-)" aria-label="Diminuir zoom">−</button>
+  <button type="button" id="zoomLabel" class="zoom-label" title="Voltar a 100% (1)">100%</button>
+  <button type="button" id="btnZoomIn" class="icon-btn" title="Aumentar zoom (+)" aria-label="Aumentar zoom">+</button>
+  <span class="tool-sep"></span>
+  <button type="button" id="btnFit" class="icon-btn" title="Enquadrar desenho inteiro (0)" aria-label="Enquadrar tudo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>
+  </button>
+  <button type="button" id="btnZoomSel" class="icon-btn" title="Enquadrar seleção" aria-label="Enquadrar seleção">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3.4M12 17.6V21M3 12h3.4M17.6 12H21"/></svg>
+  </button>
+</div>
+
+<div id="hintBar" class="hint-bar glass" role="status"></div>
+
+<!-- ===== Minimapa ===== -->
+<div id="minimapWrap" class="minimap-wrap glass" title="Mapa do quadro — clique ou arraste para navegar">
+  <div class="minimap-title">Mapa</div>
+  <canvas id="minimapCanvas" width="352" height="236"></canvas>
+</div>
+
+<!-- ===== Menu de contexto ===== -->
+<div id="contextMenu" class="context-menu glass-strong" role="menu">
+  <button type="button" data-ctx="bring-front"><span>Trazer para frente</span></button>
+  <button type="button" data-ctx="send-back"><span>Enviar para trás</span></button>
+  <button type="button" data-ctx="duplicate"><span>Duplicar</span><kbd>Ctrl+D</kbd></button>
+  <button type="button" data-ctx="copy"><span>Copiar</span><kbd>Ctrl+C</kbd></button>
+  <button type="button" data-ctx="paste"><span>Colar</span><kbd>Ctrl+V</kbd></button>
+  <button type="button" data-ctx="group"><span>Agrupar</span><kbd>Ctrl+G</kbd></button>
+  <button type="button" data-ctx="ungroup"><span>Desagrupar</span></button>
+  <button type="button" data-ctx="lock"><span>Bloquear</span></button>
+  <div class="menu-sep"></div>
+  <button type="button" data-ctx="fit"><span>Enquadrar tudo</span><kbd>0</kbd></button>
+  <button type="button" data-ctx="export-open"><span>Exportar imagem…</span></button>
+  <div class="menu-sep"></div>
+  <button type="button" data-ctx="delete" class="danger-item"><span>Excluir</span><kbd>Del</kbd></button>
+</div>
+
+<!-- ===== Modal exportar ===== -->
+<div id="exportModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="modal glass-strong">
+    <button type="button" class="mini-btn modal-x" data-close-modal="1" aria-label="Fechar" title="Fechar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <h2 id="exportTitle">Exportar desenho</h2>
+    <p class="modal-sub">Gera a imagem só com o conteúdo do quadro (com uma margenzinha automática).</p>
+    <label class="field-row">
+      <span>Qualidade do PNG</span>
+      <select id="exportScale">
+        <option value="1">Normal (1×)</option>
+        <option value="2" selected>Alta (2×)</option>
+        <option value="3">Máxima (3×)</option>
+      </select>
+    </label>
+    <label class="field-row checkbox-row">
+      <input type="checkbox" id="exportBg" checked>
+      <span>Incluir a cor de fundo do quadro</span>
+    </label>
+    <div class="modal-actions">
+      <button type="button" id="btnExportPNG" class="primary-btn wide">Baixar PNG</button>
+      <button type="button" id="btnExportSVG" class="ghost-btn wide">Baixar SVG (vetor)</button>
+      <button type="button" id="btnCopyPNG" class="ghost-btn wide">Copiar como imagem</button>
+    </div>
+    <p class="modal-note">Para continuar editando depois, use <strong>Menu → Salvar desenho</strong> (.json) — ele guarda tudo e pode ser reaberto a qualquer momento.</p>
+  </div>
+</div>
+
+<!-- ===== Modal ajuda ===== -->
+<div id="helpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal glass-strong modal-wide">
+    <button type="button" class="mini-btn modal-x" data-close-modal="1" aria-label="Fechar" title="Fechar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <h2 id="helpTitle">Atalhos e truques</h2>
+    <div class="help-grid">
+      <div>
+        <h3>Ferramentas</h3>
+        <p><kbd>V</kbd> Selecionar · <kbd>H</kbd> Mão · <kbd>P</kbd> Desenho livre</p>
+        <p><kbd>R</kbd> Retângulo · <kbd>O</kbd> Elipse · <kbd>D</kbd> Losango · <kbd>L</kbd> Linha · <kbd>A</kbd> Seta · <kbd>T</kbd> Texto · <kbd>E</kbd> Borracha</p>
+        <h3>Navegar</h3>
+        <p>Segure <kbd>Espaço</kbd> e arraste, ou use o botão do meio / direito do mouse.</p>
+        <p><kbd>Ctrl</kbd> + roda = zoom onde está o mouse · <kbd>0</kbd> enquadra tudo · <kbd>1</kbd> volta a 100%</p>
+      </div>
+      <div>
+        <h3>Editar</h3>
+        <p><kbd>Ctrl+Z</kbd> desfazer · <kbd>Ctrl+Y</kbd> refazer · <kbd>Ctrl+C/V/X</kbd> copiar/colar/recortar</p>
+        <p><kbd>Ctrl+D</kbd> duplicar · <kbd>Ctrl+G</kbd> agrupar · <kbd>Del</kbd> excluir · setas movem 1px (<kbd>Shift</kbd> = 10px)</p>
+        <h3>Segredos</h3>
+        <p>Duplo clique numa forma = texto dentro dela. <kbd>Shift</kbd> ao desenhar = forma perfeita / ângulo de 45°. Clique com o botão direito = menu rápido. Arraste um arquivo de imagem para o quadro para inseri-la.</p>
+      </div>
+    </div>
+    <p class="modal-note">Seu trabalho é salvo automaticamente neste navegador. Use o papel “Grafite”/“Noite” para um quadro escuro.</p>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<input type="file" id="jsonFile" accept=".json,application/json" hidden>
+<input type="file" id="imageFile" accept="image/*" multiple hidden>
+
+<script src="js/util.js"></script>
+<script src="js/model.js"></script>
+<script src="js/render.js"></script>
+<script src="js/interact.js"></script>
+<script src="js/export.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

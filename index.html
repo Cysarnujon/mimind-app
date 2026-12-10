@@ -17,6 +17,7 @@
       --mind-accent: #6366f1;
       --flow-accent: #06b6d4;
       --board-accent: #ec4899;
+      --draw-accent: #8b5cf6;
     }
 
     * {
@@ -128,6 +129,7 @@
     }
 
     .tool-card.mind-card::before { background: linear-gradient(90deg, #6366f1, #a855f7); }
+    .tool-card.draw-card::before { background: linear-gradient(90deg, #8b5cf6, #ec4899); }
     .tool-card.flow-card::before { background: linear-gradient(90deg, #06b6d4, #3b82f6); }
     .tool-card.board-card::before { background: linear-gradient(90deg, #ec4899, #f43f5e); }
 
@@ -137,6 +139,7 @@
     }
 
     .tool-card.mind-card:hover { border-color: var(--mind-accent); }
+    .tool-card.draw-card:hover { border-color: var(--draw-accent); }
     .tool-card.flow-card:hover { border-color: var(--flow-accent); }
     .tool-card.board-card:hover { border-color: var(--board-accent); }
 
@@ -152,6 +155,7 @@
     }
 
     .mind-card .icon-wrapper { background: rgba(99, 102, 241, 0.12); color: #818cf8; }
+    .draw-card .icon-wrapper { background: rgba(139, 92, 246, 0.14); color: #a78bfa; }
     .flow-card .icon-wrapper { background: rgba(6, 182, 212, 0.12); color: #22d3ee; }
     .board-card .icon-wrapper { background: rgba(236, 72, 153, 0.12); color: #f472b6; }
 
@@ -231,6 +235,14 @@
       background: #4f46e5;
     }
 
+    .draw-card .action-btn {
+      background: linear-gradient(135deg, #8b5cf6, #d946ef);
+      color: #ffffff;
+    }
+    .draw-card .action-btn:hover {
+      background: linear-gradient(135deg, #7c3aed, #c026d3);
+    }
+
     .disabled-btn {
       background: rgba(255, 255, 255, 0.06);
       color: #64748b;
@@ -255,7 +267,7 @@
       <span>Synapse Suite</span>
     </div>
     <div class="badge-hub">
-      <i class="fa-solid fa-layer-group"></i> 3 Ferramentas
+      <i class="fa-solid fa-layer-group"></i> 4 Ferramentas
     </div>
   </header>
 
@@ -285,7 +297,26 @@
         </div>
       </a>
 
-      <!-- 2. FLUXOGRAMA (Original: FlowCraft) -->
+      <!-- 2. QUADRO DE DESENHO (Original: Traço Livre) -->
+      <a href="traco-livre/index.html" class="tool-card draw-card">
+        <span class="card-status status-active">Disponível</span>
+        <div class="icon-wrapper">
+          <i class="fa-solid fa-pen-nib"></i>
+        </div>
+        <h2>Traço Livre</h2>
+        <p>Rabiscar, esquematizar e montar diagramas num quadro infinito — formas, setas, texto, camadas e exportação em PNG/SVG.</p>
+        <div class="feature-tags">
+          <span class="tag">Quadro Infinito</span>
+          <span class="tag">Formas &amp; Texto</span>
+          <span class="tag">PNG / SVG / JSON</span>
+        </div>
+        <div class="action-btn">
+          <span>Abrir Quadro de Desenho</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </div>
+      </a>
+
+      <!-- 3. FLUXOGRAMA (Original: FlowCraft) -->
       <div class="tool-card flow-card">
         <span class="card-status status-coming">Em Breve</span>
         <div class="icon-wrapper">
@@ -303,7 +334,7 @@
         </button>
       </div>
 
-      <!-- 3. QUADRO DE VISÃO / MOODBOARD (Original: VisionCanvas) -->
+      <!-- 4. QUADRO DE VISÃO / MOODBOARD (Original: VisionCanvas) -->
       <div class="tool-card board-card">
         <span class="card-status status-coming">Em Breve</span>
         <div class="icon-wrapper">
