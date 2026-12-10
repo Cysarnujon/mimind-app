@@ -29,6 +29,8 @@
     var m = document.getElementById('aiModelSel');
     if (k) k.value = s.apiKey || '';
     if (m) m.value = s.model || 'gemini-2.5-flash';
+    loadCachedModels();
+    if (m && s.model) m.value = s.model;
     var modal = document.getElementById('aiModal');
     if (modal) modal.classList.add('open');
   }
@@ -171,6 +173,71 @@
     });
   }
 
+  function modelRank(id) {
+    var prefs = ['gemini-3-flash', 'gemini-3-pro', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+    for (var i = 0; i < prefs.length; i++) {
+      if (id === prefs[i] || id.indexOf(prefs[i]) === 0) return i;
+    }
+    return 50;
+  }
+  function populateModels(list, selected) {
+    var sel = document.getElementById('aiModelSel');
+    if (!sel) return;
+    sel.innerHTML = '';
+    list.forEach(function (m) {
+      var o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = (m.label && m.label !== m.id) ? (m.label + ' (' + m.id + ')') : m.id;
+      sel.appendChild(o);
+    });
+    if (selected && !list.some(function (m) { return m.id === selected; })) {
+      var o2 = document.createElement('option');
+      o2.value = selected;
+      o2.textContent = selected + ' (salvo)';
+      sel.appendChild(o2);
+    }
+    sel.value = selected || 'gemini-2.5-flash';
+  }
+  function loadCachedModels() {
+    try {
+      var list = JSON.parse(localStorage.getItem('synapse:models') || '[]');
+      if (list.length) populateModels(list, loadSettings().model);
+    } catch (e) {}
+  }
+  function fetchModelList() {
+    var keyEl = document.getElementById('aiApiKeyInput');
+    var key = ((keyEl ? keyEl.value : '') || loadSettings().apiKey || '').trim();
+    if (!key) { setStatus('Cole sua chave primeiro e toque em Buscar modelos.'); return; }
+    setStatus('Buscando todos os modelos que a sua chave pode usar...');
+    fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {
+      headers: { 'x-goog-api-key': key }
+    }).then(function (resp) {
+      return resp.json().catch(function () { return null; }).then(function (data) {
+        if (!resp.ok) throw new Error(((data && data.error && data.error.message) || ('HTTP ' + resp.status)));
+        var list = ((data && data.models) || [])
+          .filter(function (m) { return m && (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1; })
+          .map(function (m) {
+            return {
+              id: String(m.name || '').replace(/^models\//, ''),
+              label: String(m.displayName || m.name || '').replace(/^models\//, '')
+            };
+          })
+          .filter(function (m) { return !!m.id; });
+        list.sort(function (a, b) {
+          var d = modelRank(a.id) - modelRank(b.id);
+          return d !== 0 ? d : a.id.localeCompare(b.id);
+        });
+        if (!list.length) throw new Error('Nenhum modelo de chat retornou para esta chave.');
+        try { localStorage.setItem('synapse:models', JSON.stringify(list)); } catch (e) {}
+        var sel = document.getElementById('aiModelSel');
+        populateModels(list, (sel ? sel.value : '') || loadSettings().model);
+        setStatus(list.length + ' modelos encontrados para a sua chave. Escolha na lista de modelos.');
+        toast(list.length + ' modelos carregados.');
+      });
+    }).catch(function (err) {
+      setStatus('Não consegui listar: ' + (err.message || err));
+    });
+  }
   function testConnection() {
     syncFromInputs();
     setStatus('Testando conexão com o Google AI Studio...');
@@ -234,6 +301,8 @@
     });
     var testBtn = document.getElementById('btnAITest');
     if (testBtn) testBtn.addEventListener('click', testConnection);
+    var fetchModelsBtn = document.getElementById('btnAIFetchModels');
+    if (fetchModelsBtn) fetchModelsBtn.addEventListener('click', fetchModelList);
     var removeBtn = document.getElementById('btnAIRemoveKey');
     if (removeBtn) removeBtn.addEventListener('click', function () {
       saveSettings({});

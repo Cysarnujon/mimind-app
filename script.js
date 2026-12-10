@@ -2032,6 +2032,8 @@ class MiMindApp {
     if (keyEl) keyEl.value = s.apiKey || '';
     if (modelEl) modelEl.value = s.model || 'gemini-2.5-flash';
     if (presetAction && actionEl) actionEl.value = presetAction;
+    this.loadCachedAIModels();
+    if (modelEl && s.model) modelEl.value = s.model;
     const modal = document.getElementById('aiModal');
     if (modal) modal.classList.remove('hidden');
   }
@@ -2174,6 +2176,73 @@ class MiMindApp {
       setStatus('Não consegui gerar: ' + (err.message || err));
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = 'Gerar com IA'; }
+    }
+  }
+
+  populateAIModels(list, selected) {
+    const sel = document.getElementById('aiModelSel');
+    if (!sel) return;
+    sel.innerHTML = '';
+    list.forEach(m => {
+      const o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = (m.label && m.label !== m.id) ? (m.label + ' (' + m.id + ')') : m.id;
+      sel.appendChild(o);
+    });
+    if (selected && !list.some(m => m.id === selected)) {
+      const o2 = document.createElement('option');
+      o2.value = selected;
+      o2.textContent = selected + ' (salvo)';
+      sel.appendChild(o2);
+    }
+    sel.value = selected || 'gemini-2.5-flash';
+  }
+  loadCachedAIModels() {
+    try {
+      const list = JSON.parse(localStorage.getItem('synapse:models') || '[]');
+      if (list.length) this.populateAIModels(list, this.loadAISettings().model);
+    } catch (e) {}
+  }
+  async fetchAIModels() {
+    const status = document.getElementById('aiStatus');
+    const setStatus = (m) => { if (status) status.textContent = m; };
+    const keyEl = document.getElementById('aiApiKeyInput');
+    const key = ((keyEl ? keyEl.value : '') || this.loadAISettings().apiKey || '').trim();
+    if (!key) { setStatus('Cole sua chave primeiro e toque em Buscar modelos.'); return; }
+    setStatus('Buscando todos os modelos que a sua chave pode usar...');
+    try {
+      const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {
+        headers: { 'x-goog-api-key': key }
+      });
+      let data = null;
+      try { data = await resp.json(); } catch (e) {}
+      if (!resp.ok) throw new Error(((data && data.error && data.error.message) || ('HTTP ' + resp.status)));
+      const prefs = ['gemini-3-flash', 'gemini-3-pro', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+      const rank = (id) => {
+        for (let i = 0; i < prefs.length; i++) {
+          if (id === prefs[i] || id.indexOf(prefs[i]) === 0) return i;
+        }
+        return 50;
+      };
+      const list = ((data && data.models) || [])
+        .filter(m => m && (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1)
+        .map(m => ({
+          id: String(m.name || '').replace(/^models\//, ''),
+          label: String(m.displayName || m.name || '').replace(/^models\//, '')
+        }))
+        .filter(m => !!m.id);
+      list.sort((a, b) => {
+        const d = rank(a.id) - rank(b.id);
+        return d !== 0 ? d : a.id.localeCompare(b.id);
+      });
+      if (!list.length) throw new Error('Nenhum modelo de chat retornou para esta chave.');
+      try { localStorage.setItem('synapse:models', JSON.stringify(list)); } catch (e) {}
+      const currentSel = document.getElementById('aiModelSel');
+      this.populateAIModels(list, (currentSel ? currentSel.value : '') || this.loadAISettings().model);
+      setStatus(list.length + ' modelos encontrados para a sua chave. Escolha na lista de modelos.');
+      this.vibrate(10);
+    } catch (err) {
+      setStatus('Não consegui listar: ' + (err.message || err));
     }
   }
 
@@ -3242,6 +3311,7 @@ class MiMindApp {
       if (st) st.textContent = 'Chave removida deste aparelho.';
     });
     onEl('btnAITest', 'click', () => this.testAIConnection());
+    onEl('btnAIFetchModels', 'click', () => this.fetchAIModels());
     onEl('btnAIGenerate', 'click', () => this.generateWithAI());
 
     // Botão voltar do Android/navegador: fecha o que está aberto antes de sair
