@@ -2,153 +2,329 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>miMind Web - Mapa Mental Completo</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Synapse Suite - Hub Criativo & Produtividade</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: #131b2e;
+      --card-border: #1e293b;
+      --card-hover-border: #3b82f6;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --mind-accent: #6366f1;
+      --flow-accent: #06b6d4;
+      --board-accent: #ec4899;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 0%, #1e1b4b 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Navbar */
+    header {
+      padding: 20px 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(10px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #fff;
+    }
+
+    .brand i {
+      color: var(--primary);
+    }
+
+    .badge-hub {
+      font-size: 0.75rem;
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      padding: 70px 20px 40px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .hero h1 {
+      font-size: 2.8rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, #ffffff 40%, #94a3b8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      color: var(--text-muted);
+      font-size: 1.15rem;
+      line-height: 1.6;
+    }
+
+    /* Grid de Ferramentas */
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 28px;
+      max-width: 1140px;
+      margin: 20px auto 60px;
+      padding: 0 24px;
+      width: 100%;
+    }
+
+    .tool-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 32px 28px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .tool-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      opacity: 0.8;
+      transition: height 0.3s;
+    }
+
+    .tool-card.mind-card::before { background: linear-gradient(90deg, #6366f1, #a855f7); }
+    .tool-card.flow-card::before { background: linear-gradient(90deg, #06b6d4, #3b82f6); }
+    .tool-card.board-card::before { background: linear-gradient(90deg, #ec4899, #f43f5e); }
+
+    .tool-card:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.5);
+    }
+
+    .tool-card.mind-card:hover { border-color: var(--mind-accent); }
+    .tool-card.flow-card:hover { border-color: var(--flow-accent); }
+    .tool-card.board-card:hover { border-color: var(--board-accent); }
+
+    .icon-wrapper {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      margin-bottom: 22px;
+    }
+
+    .mind-card .icon-wrapper { background: rgba(99, 102, 241, 0.12); color: #818cf8; }
+    .flow-card .icon-wrapper { background: rgba(6, 182, 212, 0.12); color: #22d3ee; }
+    .board-card .icon-wrapper { background: rgba(236, 72, 153, 0.12); color: #f472b6; }
+
+    .card-status {
+      position: absolute;
+      top: 28px;
+      right: 28px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .status-active {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .status-coming {
+      background: rgba(148, 163, 184, 0.1);
+      color: #94a3b8;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .tool-card h2 {
+      font-size: 1.4rem;
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .tool-card p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      line-height: 1.5;
+      margin-bottom: 24px;
+      flex-grow: 1;
+    }
+
+    .feature-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+
+    .tag {
+      font-size: 0.75rem;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+    }
+
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mind-card .action-btn {
+      background: var(--mind-accent);
+      color: #ffffff;
+    }
+    .mind-card .action-btn:hover {
+      background: #4f46e5;
+    }
+
+    .disabled-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    /* Rodapé */
+    footer {
+      margin-top: auto;
+      text-align: center;
+      padding: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.85rem;
+      color: #64748b;
+    }
+  </style>
 </head>
 <body>
-  <!-- Barra de Ferramentas Superior (Estilo miMind) -->
-  <header class="app-header">
-    <div class="header-left">
-      <div class="logo">
-        <i class="fa-solid fa-brain"></i>
-        <span>miMind</span>
-      </div>
-      <div class="map-title-container">
-        <input type="text" id="mapTitleInput" value="Meu Mapa Mental" spellcheck="false" title="Clique para renomear">
-      </div>
+  <header>
+    <div class="brand">
+      <i class="fa-solid fa-shapes"></i>
+      <span>Synapse Suite</span>
     </div>
-
-    <div class="header-actions">
-      <!-- Ações rápidas de nó -->
-      <button id="btnChild" class="tool-btn" title="Adicionar Filho (Tab)">
-        <i class="fa-solid fa-code-branch"></i> <span>Filho</span>
-      </button>
-      <button id="btnSibling" class="tool-btn" title="Adicionar Irmão (Enter)">
-        <i class="fa-solid fa-plus"></i> <span>Irmão</span>
-      </button>
-      <button id="btnDelete" class="tool-btn text-danger" title="Excluir Nó (Delete)">
-        <i class="fa-solid fa-trash-can"></i> <span>Excluir</span>
-      </button>
-
-      <div class="divider"></div>
-
-      <!-- Undo / Redo -->
-      <button id="btnUndo" class="tool-btn" title="Desfazer (Ctrl+Z)">
-        <i class="fa-solid fa-rotate-left"></i>
-      </button>
-      <button id="btnRedo" class="tool-btn" title="Refazer (Ctrl+Y)">
-        <i class="fa-solid fa-rotate-right"></i>
-      </button>
-
-      <div class="divider"></div>
-
-      <!-- Estilo e Formato -->
-      <button id="btnColorPicker" class="tool-btn" title="Cor do Nó">
-        <i class="fa-solid fa-palette"></i>
-        <input type="color" id="nodeColorInput" value="#4A90E2" style="position: absolute; opacity: 0; pointer-events: none;">
-      </button>
-
-      <button id="btnShape" class="tool-btn" title="Formato do Nó">
-        <i class="fa-solid fa-shapes"></i>
-      </button>
-
-      <div class="divider"></div>
-
-      <!-- Layouts miMind -->
-      <button id="btnAutoLayout" class="tool-btn" title="Reorganizar Layout">
-        <i class="fa-solid fa-diagram-project"></i> <span>Auto Layout</span>
-      </button>
-
-      <div class="divider"></div>
-
-      <!-- Arquivo / Salvar / Exportar -->
-      <button id="btnExport" class="tool-btn primary" title="Exportar Mapa">
-        <i class="fa-solid fa-download"></i> <span>Exportar</span>
-      </button>
-      <button id="btnImport" class="tool-btn" title="Importar JSON">
-        <i class="fa-solid fa-folder-open"></i> <span>Abrir</span>
-      </button>
-      <input type="file" id="fileInput" accept=".json" style="display: none;">
+    <div class="badge-hub">
+      <i class="fa-solid fa-layer-group"></i> 3 Ferramentas
     </div>
   </header>
 
-  <!-- Painel de Canvas Principal -->
-  <main class="canvas-container" id="canvasContainer">
-    <svg id="svgLayer" class="svg-layer">
-      <!-- Linhas de conexão curvas estilo Bézier miMind -->
-      <defs>
-        <filter id="shadow" x="-10%" y="-10%" width="130%" height="130%">
-          <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.12" />
-        </filter>
-      </defs>
-      <g id="connectionsGroup"></g>
-    </svg>
+  <main>
+    <section class="hero">
+      <h1>Dê forma ao seu pensamento</h1>
+      <p>Uma plataforma modular para mapear ideias, esquematizar processos e montar murais visuais com liberdade criativa.</p>
+    </section>
 
-    <!-- Camada de Nós DOM interativos -->
-    <div id="nodesLayer" class="nodes-layer"></div>
-
-    <!-- Controles de Visualização Flutuantes -->
-    <div class="zoom-controls">
-      <button id="btnZoomIn" title="Aumentar Zoom"><i class="fa-solid fa-plus"></i></button>
-      <span id="zoomPercent">100%</span>
-      <button id="btnZoomOut" title="Diminuir Zoom"><i class="fa-solid fa-minus"></i></button>
-      <button id="btnCenter" title="Centralizar Mapa"><i class="fa-solid fa-compress"></i></button>
-    </div>
-
-    <!-- Menu Flutuante de Formatos -->
-    <div id="shapeMenu" class="popup-menu hidden">
-      <button data-shape="rounded"><i class="fa-regular fa-square"></i> Arredondado</button>
-      <button data-shape="pill"><i class="fa-solid fa-capsules"></i> Cápsula (miMind)</button>
-      <button data-shape="rectangle"><i class="fa-solid fa-square"></i> Retângulo</button>
-      <button data-shape="underline"><i class="fa-solid fa-minus"></i> Linha / Sublinhado</button>
-      <button data-shape="circle"><i class="fa-regular fa-circle"></i> Círculo</button>
-    </div>
-
-    <!-- Modal de Exportação -->
-    <div id="exportModal" class="modal-backdrop hidden">
-      <div class="modal-box">
-        <div class="modal-header">
-          <h3><i class="fa-solid fa-file-export"></i> Exportar Mapa Mental</h3>
-          <button class="btn-close" id="btnCloseExport">&times;</button>
+    <div class="tools-grid">
+      <!-- 1. MAPA MENTAL (Original: MindPulse) -->
+      <a href="mindmap.html" class="tool-card mind-card">
+        <span class="card-status status-active">Disponível</span>
+        <div class="icon-wrapper">
+          <i class="fa-solid fa-brain"></i>
         </div>
-        <div class="modal-body">
-          <p>Escolha o formato desejado para exportar:</p>
-          <div class="export-options">
-            <button id="exportPNG" class="export-btn">
-              <i class="fa-solid fa-image"></i>
-              <strong>Imagem PNG</strong>
-              <small>Alta resolução para compartilhar</small>
-            </button>
-            <button id="exportSVG" class="export-btn">
-              <i class="fa-solid fa-bezier-curve"></i>
-              <strong>Vetor SVG</strong>
-              <small>Gráfico vetorial sem perdas</small>
-            </button>
-            <button id="exportJSON" class="export-btn">
-              <i class="fa-solid fa-code"></i>
-              <strong>Arquivo miMind JSON</strong>
-              <small>Salva tudo para editar depois</small>
-            </button>
-          </div>
+        <h2>MindPulse</h2>
+        <p>Estruture conceitos com ramificações orgânicas, curvas suaves e paleta inteligente por níveis hierárquicos.</p>
+        <div class="feature-tags">
+          <span class="tag">Layout Radial</span>
+          <span class="tag">Atalhos Tab/Enter</span>
+          <span class="tag">Exportação PNG/SVG</span>
         </div>
+        <div class="action-btn">
+          <span>Abrir Mapa Mental</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </div>
+      </a>
+
+      <!-- 2. FLUXOGRAMA (Original: FlowCraft) -->
+      <div class="tool-card flow-card">
+        <span class="card-status status-coming">Em Breve</span>
+        <div class="icon-wrapper">
+          <i class="fa-solid fa-diagram-project"></i>
+        </div>
+        <h2>FlowCraft</h2>
+        <p>Desenhe processos, árvores de decisão, diagramas de blocos e fluxos lógicos com conectores ortogonais.</p>
+        <div class="feature-tags">
+          <span class="tag">Formas Padrão BPMN</span>
+          <span class="tag">Grid Magnético</span>
+          <span class="tag">Decisões & Conexões</span>
+        </div>
+        <button class="action-btn disabled-btn" disabled>
+          <i class="fa-solid fa-clock"></i> Em Desenvolvimento
+        </button>
+      </div>
+
+      <!-- 3. QUADRO DE VISÃO / MOODBOARD (Original: VisionCanvas) -->
+      <div class="tool-card board-card">
+        <span class="card-status status-coming">Em Breve</span>
+        <div class="icon-wrapper">
+          <i class="fa-solid fa-clapperboard"></i>
+        </div>
+        <h2>VisionCanvas</h2>
+        <p>Monte quadros de visão, notas adesivas, paletas de inspiração e colagens visuais no estilo mural livre.</p>
+        <div class="feature-tags">
+          <span class="tag">Notas Adesivas</span>
+          <span class="tag">Mural Livre</span>
+          <span class="tag">Inspirações & Links</span>
+        </div>
+        <button class="action-btn disabled-btn" disabled>
+          <i class="fa-solid fa-clock"></i> Em Desenvolvimento
+        </button>
       </div>
     </div>
   </main>
 
-  <!-- Rodapé / Dicas de atalho -->
-  <footer class="app-footer">
-    <div class="shortcuts-hint">
-      <span><kbd>Tab</kbd> Nó Filho</span>
-      <span><kbd>Enter</kbd> Nó Irmão</span>
-      <span><kbd>Duplo Clique</kbd> Editar</span>
-      <span><kbd>Del</kbd> Excluir</span>
-      <span><kbd>Espaço + Arrastar</kbd> Panorâmica</span>
-      <span><kbd>Ctrl + Scroll</kbd> Zoom</span>
-    </div>
+  <footer>
+    <p>Synapse Suite &copy; 2026 &bull; Espaço Criativo Modular</p>
   </footer>
-
-  <script src="script.js"></script>
 </body>
 </html>
