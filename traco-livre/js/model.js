@@ -1,7 +1,8 @@
 /* Traço Livre — modelo, geometria, histórico e persistência (original) */
 'use strict';
 
-var STORAGE_KEY = 'traco-livre:v1';
+var STORAGE_KEY = 'traco-livre:v2';
+var LEGACY_STORAGE_KEY = 'traco-livre:v1';
 var THEME_KEY = 'traco-livre:theme';
 
 var STROKE_COLORS = ['#232338', '#e03131', '#f08c00', '#2f9e44', '#1971c2', '#7048e8', '#0ca678', '#e64980', '#ffffff', '#868e96'];
@@ -112,10 +113,23 @@ function rehydrateImages(els) {
 function loadStore() {
   try {
     var raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return false;
+    var migrated = false;
+    if (!raw) {
+      // Migração da v1: preserva os quadros reais, mas descarta o quadro
+      // de demonstração ("Meu primeiro desenho") para abrir sempre em branco.
+      var legacy = null;
+      try { legacy = localStorage.getItem(LEGACY_STORAGE_KEY); } catch (e) {}
+      if (!legacy) return false;
+      raw = legacy;
+      migrated = true;
+    }
     var data = JSON.parse(raw);
     if (!data || !Array.isArray(data.boards) || !data.boards.length) return false;
     boards = data.boards;
+    if (migrated) {
+      boards = boards.filter(function (b) { return b.name !== 'Meu primeiro desenho'; });
+      if (!boards.length) return false;
+    }
     activeBoardId = data.activeId && boards.some(function (b) { return b.id === data.activeId; })
       ? data.activeId : boards[0].id;
     return true;
