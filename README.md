@@ -86,6 +86,63 @@ Cada push na `main` gera automaticamente um APK novo na aba **Releases** do repo
 
 ---
 
+## 🔍 Análise vs. referências — o que falta (XMind, MindMeister, SimpleMind, miMind, Excalidraw, tldraw)
+
+Levantamento feito contra as páginas oficiais dos concorrentes. “Temos” abaixo é o que já está no app; o foco é o que **eles têm e nós ainda não**.
+
+### Já temos (não precisa refazer)
+Mapa com vários arquivos/pastas e autosave, 3 layouts, 11 formatos, temas de fundo, linhas curva/reta/cotovelo/tracejada, relações com rótulo, nós flutuantes, reanexar ao arrastar, seleção múltipla, checklist, notas, imagem, link, prioridade/prazo, busca, enquadrar, apresentação passo a passo, modelos básicos, barra de ferramentas ao tocar no nó e importar/exportar JSON/PNG/SVG/MD/OPML/.mm/HTML/CSV. No Traço Livre: quadro infinito, formas, seta, texto dentro de formas, camadas, agrupar, alinhar/distribuir, efeito à mão, minimapa e quadros com autosave.
+
+### Lacunas prioritárias — MindPulse (mapa mental)
+- **P0 · Vista Outline (esboço) sincronizada** — XMind, MindMeister e SimpleMind alternam mapa ↔ outline com um toque. É a forma mais rápida de editar textos longos e estruturar o mapa no celular (hoje só dá pelo canvas). Edição inline na lista, volta ao mapa já reorganizado.
+- **P0 · Modo foco/Zen** — SimpleMind (autofocus) e XMind (ZEN) escurecem/ocultam o resto e destacam o ramo selecionado e seu caminho até a raiz.
+- **P0 · Temas de cor completos (paletas nomeadas)** — o XMind aplica esquemas inteiros (fundo + ramo + nós) num toque. Hoje só trocamos o fundo; falta aplicar paleta por ramo principal e salvar “meus temas”.
+- **P0 · Boundary + Summary** (XMind) — caixa tracejada envolvendo um grupo de irmãos com título, e um nó-resumo ligado ao grupo. É o organizador visual que falta para resumir partes do mapa.
+- **P1 · Mais estruturas** — Linha do tempo (datas na horizontal) e Fishbone (espinha de causa-efeito) reaproveitando a árvore; matriz 2×2 para o SWOT visual; layout por ramo (misturar estruturas no mesmo mapa, como o XMind).
+- **P1 · Marcadores e etiquetas** — selos de progresso (%), risco, sentimento e etiquetas pesquisáveis com filtro (mostrar só nós com a etiqueta). Hoje temos prioridade/prazo/checklist, mas sem filtro.
+- **P1 · Buscar e substituir + filtros** — a busca atual salta de nó em nó; falta substituir tudo e filtrar por etiqueta/marcador/concluído (SimpleMind filtra até por data “hoje”).
+- **P1 · Pitch/apresentação de verdade** — slide por ramo principal com enquadramento automático do ramo inteiro, transições suaves e autoplay (XMind Pitch / MindMeister). Hoje avançamos nó a nó centralizando.
+- **P1 · Áudio por nó** — gravar nota de voz (XMind, SimpleMind, miMind) com player inline; e **anexo de qualquer arquivo** com selo de clipe (hoje só imagem/link).
+- **P1 · Desenhar dentro do nó (integração com o Traço Livre)** — botão “Desenhar” na barra do nó abre o quadro de desenho e volta com a imagem inserida no nó (o miMind tem ferramenta de desenho nos nós; aqui vira diferencial da suíte).
+- **P2 · Tabelas e gráficos no nó, equações (LaTeX), locais no mapa, vídeo incorporado** — presentes no miMind/XMind; avaliar depois do P0/P1.
+- **P2 · Histórico de versões restaurável** — MindMeister volta no tempo e restaura versões; hoje temos só desfazer/refazer da sessão.
+- **P2 · Galeria de modelos maior com miniaturas** — XMind/MindMeister têm 100+; temos 5. Foco em poucos bons modelos com pré-visualização desenhada.
+- **P2 · Colaboração, comentários e votos** (MindMeister/miMind) — exige servidor; só após nuvem/sync do roadmap.
+
+### Lacunas prioritárias — Traço Livre (desenho)
+- **P0 · Setas presas às formas (binding) + setas em cotovelo/curvas e pontas nos dois lados** — Excalidraw/tldraw: a seta acompanha a forma quando ela se move. Hoje as setas são soltas.
+- **P0 · Edição de pontos de linha/seta** — duplo clique para adicionar/remover/mover pontos intermediários e curvar (hoje só as duas pontas).
+- **P0 · Frames (molduras com título)** — agrupar áreas do quadro, exportar só o frame e usar como slides (Excalidraw/tldraw).
+- **P1 · Buscar texto no quadro** (`Ctrl+F` salta e enquadra o resultado, como a busca do Excalidraw) e **guia inteligente** (encaixar centro/bordas de outras formas, não só grade).
+- **P1 · Notas adesivas (sticky notes)**, **cortar imagem** (crop) e **virar elemento** (espelhar horizontal/vertical, hoje não existe).
+- **P1 · Apanhar cor da tela (eyedropper), estilos copiar/colar, duplicar arrastando com Alt** — pequenos gestos que os editors profissionais têm e agilizam o desenho.
+- **P1 · Laser pointer para apresentar** (rastro temporário) — barato de fazer e muito usado em apresentações/aulas.
+- **P2 · Biblioteca de formas/stickers** (diagramas, setas decorativas) salvas pelo usuário, **embed de vídeo/link** e **comentários fixados** — tldraw/Excalidraw têm; colaboração ao vivo exigiria servidor.
+
+### Experiência dentro do APK (o que mais pesa no celular)
+- **P0 · Tirar o FontAwesome da CDN** — hub e mapa mental carregam ícones de `cdnjs`; **offline no APK os ícones somem** (e no celular os botões são só ícone!). Trocar por SVGs embutidos (como o Traço Livre já faz) ou empacotar a fonte localmente.
+- **P0 · Áreas seguras (notch)** — respeitar `safe-area-inset` no topo/rodapé para nada ficar sob o recorte ou a barra de gestos do Android.
+- **P1 · Feedback tátil** — vibração curta (`navigator.vibrate`) ao selecionar/concluir/excluir, com opção de desligar.
+- **P1 · Compartilhar de verdade** — botão compartilhar usando a folha nativa do Android (Web Share API) para enviar PNG/JSON direto ao WhatsApp etc., além do download.
+- **P1 · Teclado não cobre a edição** — ao editar nó/texto, reposicionar a caixa acima do teclado (`visualViewport`) e usar `inputmode` certo por campo (URL, data).
+- **P1 · Manter a tela acesa na apresentação** (WakeLock) e **desfazer pela notificação** (“Excluído · Desfazer”) — padrão de app profissional no celular.
+- **P2 · Ícone adaptável/splash** (já no roadmap), aviso de atualização (roadmap) e página “Sobre” com versão do app no hub.
+
+### Layout — direção visual proposta
+- **Identidade única “Synapse”**: hoje hub é escuro, mapa é claro e Traço é vidro escuro/claro. Unificar tokens (mesmas cores de destaque, raio de canto, sombras, espaçamentos de 8px, tipografia com escala: título 700, corpo 400) nas três telas. O acento violeta do Traço pode virar a cor da suíte inteira.
+- **MindPulse**: tamanhos de nó por profundidade (raiz grande → folhas pequenas) e galhos com espessura afinando até a folha (estilo miMind clássico); sombras suaves em camadas; fundo com padrão escolhível (pontos/linhas/liso/imagem); **tema escuro do mapa escurecendo também cabeçalho/painéis** (hoje ficam brancos mesmo no fundo noite); transições animadas ao trocar de layout e ao expandir/recolher.
+- **Hub recuperando a última sessão**: card “Continuar” fixo no topo com o último mapa/quadro (miniatura) antes da grade de ferramentas; cards com **prévia viva** (mini mapa animado / mini rascunho) em vez de só ícone.
+- **Microinterações**: nó novo “estoura” com animação curta, barra do nó nasce com fade+subida, toasts com ação (Desfazer), botões com estado premido claro. Movimento curto (150–250ms), nada de animações longas.
+- **Traço Livre**: aproveitar o visual em vidro atual (já é o mais próximo da identidade proposta) e ganhar **galeria de modelos de quadro** (fluxograma, SWOT, wireframe vazio) com miniaturas — sem colocar desenho de exemplo ao abrir.
+
+### Referências consultadas
+- miMind (Play Store): https://play.google.com/store/apps/details?id=com.cryptobees.mimind
+- XMind: https://xmind.app/mindmapping
+- MindMeister: https://www.mindmeister.com/content/features
+- SimpleMind: https://simplemind.eu
+- Excalidraw: https://github.com/excalidraw/excalidraw
+- tldraw: https://github.com/tldraw/tldraw
+
 ## 🚀 Roadmap — profissionalização (fazer futuramente)
 
 Ordem sugerida de prioridade. Nada disso está implementado ainda — é a fila do que fazer depois.
