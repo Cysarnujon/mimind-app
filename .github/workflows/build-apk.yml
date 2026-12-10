@@ -34,6 +34,7 @@ jobs:
 
       - name: Configurar e Sincronizar Capacitor
         run: |
+          sed -i "s/__BUILD_VERSION__/1.0.${{ github.run_number }}/g" index.html
           mkdir -p www
           cp -r index.html mindmap.html script.js style.css icons.js traco-livre www/
           npm init -y

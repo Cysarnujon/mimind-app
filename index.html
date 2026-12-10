@@ -429,7 +429,7 @@
   <script src="icons.js?v=6"></script>
   <script>
     (function () {
-      var BUILD = '1.0.10';
+      var BUILD = '__BUILD_VERSION__';
       function esc(s) {
         return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
@@ -475,6 +475,7 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (rel) {
           if (!rel || !rel.tag_name) return;
+          if (BUILD.indexOf('__') !== -1) return;
           var latest = String(rel.tag_name).replace(/^v/, '');
           if (latest === BUILD) return;
           var dismissed = null;
