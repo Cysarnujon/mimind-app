@@ -1,0 +1,474 @@
+:root {
+  --bg-color: #f4f6f9;
+  --header-bg: #ffffff;
+  --header-border: #e2e8f0;
+  --text-main: #2d3748;
+  --text-muted: #718096;
+  --primary-color: #3b82f6;
+  --primary-hover: #2563eb;
+  --danger-color: #ef4444;
+  --card-bg: #ffffff;
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.06);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.1);
+  --shadow-node: 0 4px 12px rgba(0,0,0,0.08);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  user-select: none;
+}
+
+body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Header */
+.app-header {
+  height: 56px;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--header-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  box-shadow: var(--shadow-sm);
+  z-index: 50;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: var(--primary-color);
+}
+
+.map-title-container input {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-main);
+  border: 1px solid transparent;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: transparent;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.map-title-container input:hover,
+.map-title-container input:focus {
+  background: #edf2f7;
+  border-color: #cbd5e1;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tool-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+.tool-btn:hover {
+  background: #f1f5f9;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+.tool-btn.primary {
+  background: var(--primary-color);
+  color: #ffffff;
+  border-color: var(--primary-color);
+}
+
+.tool-btn.primary:hover {
+  background: var(--primary-hover);
+}
+
+.tool-btn.text-danger:hover {
+  color: var(--danger-color);
+  background: #fef2f2;
+}
+
+.divider {
+  width: 1px;
+  height: 24px;
+  background: #e2e8f0;
+  margin: 0 4px;
+}
+
+/* Canvas Area */
+.canvas-container {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  background: radial-gradient(circle, #cbd5e1 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.canvas-container:active {
+  cursor: grabbing;
+}
+
+.svg-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.nodes-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+/* miMind Curved Branches */
+.branch-path {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke 0.2s, stroke-width 0.2s;
+}
+
+/* Estilos de Nós do Mapa Mental */
+.mind-node {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-node);
+  transition: box-shadow 0.2s, transform 0.1s;
+  min-width: 60px;
+  min-height: 34px;
+  padding: 8px 18px;
+  font-size: 14px;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+.mind-node:hover {
+  box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+}
+
+.mind-node.selected {
+  outline: 3px solid #3b82f6;
+  outline-offset: 3px;
+}
+
+/* Formatos de nós */
+.mind-node.shape-rounded {
+  border-radius: 8px;
+}
+
+.mind-node.shape-pill {
+  border-radius: 9999px;
+}
+
+.mind-node.shape-rectangle {
+  border-radius: 0px;
+}
+
+.mind-node.shape-circle {
+  border-radius: 50%;
+  min-width: 70px;
+  min-height: 70px;
+  text-align: center;
+}
+
+.mind-node.shape-underline {
+  border-radius: 0;
+  border-bottom: 3px solid currentColor !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 4px 8px;
+}
+
+/* Nó Raiz (Destaque Principal) */
+.mind-node.root-node {
+  font-size: 17px;
+  font-weight: 700;
+  padding: 14px 26px;
+}
+
+/* Conteúdo de texto do nó */
+.node-content {
+  outline: none;
+  word-break: break-word;
+  white-space: pre-wrap;
+  text-align: center;
+}
+
+/* Botão de Dobrar/Expandir Ramos */
+.node-expander {
+  position: absolute;
+  right: -10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #64748b;
+  border: 1.5px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  cursor: pointer;
+  z-index: 5;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.node-expander:hover {
+  color: #0f172a;
+  border-color: #94a3b8;
+  transform: scale(1.15);
+}
+
+/* Zoom Flutuante */
+.zoom-controls {
+  position: absolute;
+  bottom: 40px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid #e2e8f0;
+}
+
+.zoom-controls button {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zoom-controls button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.zoom-controls span {
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 44px;
+  text-align: center;
+  color: #64748b;
+}
+
+/* Popup de Formas */
+.popup-menu {
+  position: absolute;
+  top: 60px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 100;
+}
+
+.popup-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: transparent;
+  border: none;
+  font-size: 0.85rem;
+  color: #334155;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.popup-menu button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Modal de Exportação */
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-box {
+  background: #ffffff;
+  width: 440px;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h3 {
+  font-size: 1.1rem;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-close {
+  background: transparent;
+  border: none;
+  font-size: 1.5rem;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.btn-close:hover {
+  color: #475569;
+}
+
+.modal-body {
+  padding: 20px;
+}
+
+.modal-body p {
+  font-size: 0.9rem;
+  color: #64748b;
+  margin-bottom: 16px;
+}
+
+.export-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.export-btn {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.export-btn i {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.2rem;
+  color: var(--primary-color);
+}
+
+.export-btn strong {
+  font-size: 0.95rem;
+  color: #1e293b;
+}
+
+.export-btn small {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.export-btn:hover {
+  border-color: var(--primary-color);
+  background: #eff6ff;
+}
+
+/* Footer */
+.app-footer {
+  height: 28px;
+  background: #ffffff;
+  border-top: 1px solid var(--header-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #64748b;
+  z-index: 40;
+}
+
+.shortcuts-hint {
+  display: flex;
+  gap: 16px;
+}
+
+kbd {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 10px;
+  font-family: inherit;
+  font-weight: 600;
+  color: #334155;
+}
