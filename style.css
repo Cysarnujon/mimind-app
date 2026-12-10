@@ -133,6 +133,7 @@ body {
   position: relative;
   overflow: hidden;
   cursor: grab;
+  touch-action: none;
   background: radial-gradient(circle, #cbd5e1 1px, transparent 1px);
   background-size: 24px 24px;
 }
@@ -172,6 +173,7 @@ body {
 .mind-node {
   position: absolute;
   pointer-events: auto;
+  touch-action: none;
   cursor: pointer;
   display: flex;
   align-items: center;

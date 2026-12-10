@@ -350,8 +350,8 @@ body:not(.dark) .icon-moon { display: block; }
   background: rgba(16, 15, 34, 0.48); backdrop-filter: blur(4px); padding: 16px;
 }
 .modal-backdrop.open { display: grid; }
-.modal { position: relative; width: 430px; max-width: 100%; padding: 24px; animation: pop .18s ease both; max-height: 90dvh; overflow-y: auto; }
-.modal-wide { width: 660px; }
+.modal { position: relative; width: 430px; max-width: min(430px, calc(100vw - 32px)); padding: 24px; animation: pop .18s ease both; max-height: 90dvh; overflow-y: auto; }
+.modal-wide { width: 660px; max-width: min(660px, calc(100vw - 32px)); }
 .modal-x { position: absolute; top: 12px; right: 12px; }
 .modal h2 { font-size: 20px; margin-bottom: 6px; }
 .modal-sub { color: var(--muted); font-size: 13.5px; line-height: 1.55; }
@@ -401,18 +401,22 @@ body.dark .toast { background: #f1f3f5; color: #232338; }
   .topbar { top: 10px; padding: 6px 7px; }
   .topbar-left { left: 10px; right: 10px; max-width: none; }
   .board-name-input { flex: 1 1 auto; width: auto; min-width: 36px; }
-  .topbar-right { top: 122px; right: 10px; }
+  /* menu principal: alinhado à direita para nunca passar da borda */
+  .menu-panel { left: auto; right: 0; width: min(262px, calc(100vw - 20px)); }
+  .topbar-right { top: 168px; right: 10px; }
   .topbar-right .primary-btn { font-size: 0; padding: 9px 10px; }
   .topbar-right .primary-btn svg { width: 17px; height: 17px; }
   .icon-btn { width: 33px; height: 33px; }
+  /* ferramentas em duas linhas, tudo visível sem rolagem */
   .toolbar {
-    top: 66px; left: 10px; right: 10px; transform: none;
-    overflow-x: auto; justify-content: flex-start; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
-            mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+    top: 64px; left: 10px; right: 10px; transform: none;
+    flex-wrap: wrap; justify-content: center; align-content: flex-start;
+    overflow: visible; row-gap: 4px;
   }
-  .toolbar::-webkit-scrollbar { display: none; }
-  .drawer { top: 176px; bottom: 86px; left: 10px; width: min(304px, calc(100vw - 20px)); }
+  .toolbar .tool-sep { display: none; }
+  .tool-btn { width: 37px; height: 37px; }
+  .tool-btn svg { width: 20px; height: 20px; }
+  .drawer { top: 224px; bottom: 86px; left: 10px; width: min(304px, calc(100vw - 20px)); transform: none; }
   .props-panel { bottom: 76px; left: 10px; right: 10px; }
   .minimap-wrap { display: none; }
   .hint-bar { display: none; }

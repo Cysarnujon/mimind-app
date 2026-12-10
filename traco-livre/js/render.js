@@ -63,7 +63,7 @@ function fitView(list, padding) {
   var bw = Math.max(10, target.maxX - target.minX);
   var bh = Math.max(10, target.maxY - target.minY);
   // reserva espaço no topo para as barras flutuantes não cobrirem o desenho
-  var topReserve = viewW > 760 ? 150 : 184;
+  var topReserve = viewW > 760 ? 150 : 230;
   var bottomReserve = 56;
   var effW = Math.max(10, viewW - padding * 2);
   var effH = Math.max(10, viewH - topReserve - bottomReserve);

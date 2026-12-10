@@ -1534,52 +1534,47 @@ class MiMindApp {
       this.updateTransform();
     }, { passive: false });
 
-    // Pinça com dois dedos (zoom/pan no celular)
-    const activeTouches = new Map();
+    // Gestos unificados (Pointer Events): 1 dedo arrasta o fundo (pan) e os nós;
+    // 2 dedos fazem pinça de zoom. Funciona igual para mouse, toque e caneta.
+    const activePointers = new Map();
     let pinchStart = null;
-    this.container.addEventListener('touchstart', (e) => {
-      for (const t of e.changedTouches) activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
-      if (activeTouches.size === 2) {
-        const pts = [...activeTouches.values()];
-        const rect = this.container.getBoundingClientRect();
-        const center = { x: (pts[0].x + pts[1].x) / 2 - rect.left, y: (pts[0].y + pts[1].y) / 2 - rect.top };
-        pinchStart = {
-          dist: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
-          zoom: this.zoom,
-          centerWorld: { x: (center.x - this.panX) / this.zoom, y: (center.y - this.panY) / this.zoom }
-        };
-        this.draggingNode = null;
-        this.isPanning = false;
-      }
-    }, { passive: true });
-    this.container.addEventListener('touchmove', (e) => {
-      for (const t of e.changedTouches) {
-        if (activeTouches.has(t.identifier)) activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
-      }
-      if (pinchStart && activeTouches.size >= 2) {
-        e.preventDefault();
-        const pts = [...activeTouches.values()];
-        const rect = this.container.getBoundingClientRect();
-        const center = { x: (pts[0].x + pts[1].x) / 2 - rect.left, y: (pts[0].y + pts[1].y) / 2 - rect.top };
-        const distNow = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
-        this.zoom = Math.min(3, Math.max(0.3, pinchStart.zoom * distNow / pinchStart.dist));
-        this.panX = center.x - pinchStart.centerWorld.x * this.zoom;
-        this.panY = center.y - pinchStart.centerWorld.y * this.zoom;
-        this.updateTransform();
-      }
-    }, { passive: false });
-    const endTouch = (e) => {
-      for (const t of e.changedTouches) activeTouches.delete(t.identifier);
-      if (activeTouches.size < 2) pinchStart = null;
+    const startPinchIfNeeded = () => {
+      if (activePointers.size !== 2) return;
+      const pts = [...activePointers.values()];
+      const rect = this.container.getBoundingClientRect();
+      const center = { x: (pts[0].x + pts[1].x) / 2 - rect.left, y: (pts[0].y + pts[1].y) / 2 - rect.top };
+      pinchStart = {
+        dist: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+        zoom: this.zoom,
+        centerWorld: { x: (center.x - this.panX) / this.zoom, y: (center.y - this.panY) / this.zoom }
+      };
+      this.draggingNode = null;
+      this.isPanning = false;
     };
-    this.container.addEventListener('touchend', endTouch);
-    this.container.addEventListener('touchcancel', endTouch);
+    const updatePinchFromPointers = () => {
+      if (!pinchStart || activePointers.size < 2) return;
+      const pts = [...activePointers.values()];
+      const rect = this.container.getBoundingClientRect();
+      const center = { x: (pts[0].x + pts[1].x) / 2 - rect.left, y: (pts[0].y + pts[1].y) / 2 - rect.top };
+      const distNow = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+      this.zoom = Math.min(3, Math.max(0.3, pinchStart.zoom * distNow / pinchStart.dist));
+      this.panX = center.x - pinchStart.centerWorld.x * this.zoom;
+      this.panY = center.y - pinchStart.centerWorld.y * this.zoom;
+      this.updateTransform();
+    };
 
-    // Panorâmica (Arrastar Canvas)
-    this.container.addEventListener('mousedown', (e) => {
+    // Panorâmica / arrastar nó (1 dedo ou mouse)
+    this.container.addEventListener('pointerdown', (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { this.container.setPointerCapture(e.pointerId); } catch (err) {}
+      if (activePointers.size === 2) {
+        startPinchIfNeeded();
+        return;
+      }
+      if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
       if (this.editingNodeId) this.finishNodeEditing(false);
       // Se clicou em um nó
-      const nodeEl = e.target.closest('.mind-node');
+      const nodeEl = (e.pointerType === 'mouse' && e.button !== 0) ? null : e.target.closest('.mind-node');
       if (nodeEl) {
         const id = nodeEl.dataset.id;
         if (this.connectMode) {
@@ -1615,7 +1610,14 @@ class MiMindApp {
       this.shapeMenu.classList.add('hidden');
     });
 
-    window.addEventListener('mousemove', (e) => {
+    window.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (pinchStart && activePointers.size >= 2) {
+        updatePinchFromPointers();
+        return;
+      }
       if (this.isPanning) {
         this.panX = e.clientX - this.panStartX;
         this.panY = e.clientY - this.panStartY;
@@ -1629,13 +1631,22 @@ class MiMindApp {
       }
     });
 
-    window.addEventListener('mouseup', () => {
+    const endPointer = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) pinchStart = null;
       if (this.draggingNode) {
         const moved = this.tryReattach(this.draggingNode);
         this.saveState();
         this.draggingNode = null;
         if (moved) this.render();
       }
+      this.isPanning = false;
+    };
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) pinchStart = null;
+      this.draggingNode = null;
       this.isPanning = false;
     });
 

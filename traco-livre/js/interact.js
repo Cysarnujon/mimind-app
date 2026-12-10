@@ -221,6 +221,16 @@ function syncEditorPosition() {
     ta.style.width = (editing.mode === 'text' && editing.el ? Math.max(140, editing.el.w * camera.zoom) : 280) + 'px';
     ta.style.textAlign = 'left';
   }
+  // nunca deixar o editor para fora da tela (celular)
+  var edW = parseFloat(ta.style.width) || 200;
+  if (edW > viewW - 16) { edW = viewW - 16; ta.style.width = edW + 'px'; }
+  var maxLeft = Math.max(8, viewW - edW - 8);
+  var curLeft = parseFloat(ta.style.left) || 0;
+  if (curLeft > maxLeft) ta.style.left = maxLeft + 'px';
+  if (curLeft < 8) ta.style.left = '8px';
+  var edH = ta.offsetHeight || 40;
+  var curTop = parseFloat(ta.style.top) || 0;
+  if (curTop + edH > viewH - 8) ta.style.top = Math.max(8, viewH - edH - 8) + 'px';
   ta.style.transform = 'none';
 }
 function autoSizeEditor() {
