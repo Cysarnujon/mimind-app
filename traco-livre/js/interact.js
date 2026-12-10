@@ -35,7 +35,11 @@ function showHintForTool() {
     star: 'Arraste para criar sua estrela',
     line: 'Arraste para traçar · Shift = ângulo de 45°',
     arrow: 'Arraste para traçar · Shift = ângulo de 45°',
-    text: 'Clique no quadro e escreva · Ctrl + Enter confirma'
+    text: 'Clique no quadro e escreva · Ctrl + Enter confirma',
+    frame: 'Arraste para criar uma moldura com título (duplo clique no título para renomear)',
+    sticky: 'Arraste para criar uma nota adesiva · duplo clique para escrever nela',
+    laser: 'Arraste para desenhar o feixe a laser (some sozinho)',
+    stamp: 'Clique no quadro para colar o carimbo da biblioteca'
   };
   setHint(hints[currentTool] || '');
 }
@@ -54,10 +58,10 @@ function hitHandle(world) {
       if (dist(world, hp[names[i]]) <= thr) return { kind: 'resize', handle: names[i] };
     }
     if ((el.type === 'line' || el.type === 'arrow') && el.points && el.points.length >= 2) {
-      var idxs = [0, el.points.length - 1];
-      for (var j = 0; j < idxs.length; j++) {
-        var wp = worldFromLocal(el, el.points[idxs[j]][0], el.points[idxs[j]][1]);
-        if (dist(world, wp) <= thr) return { kind: 'endpoint', index: idxs[j] };
+      var dispPts = el.type === 'arrow' ? arrowDisplayPoints(el) : el.points;
+      for (var j = 0; j < dispPts.length; j++) {
+        var wp = worldFromLocal(el, dispPts[j][0], dispPts[j][1]);
+        if (dist(world, wp) <= thr) return { kind: 'endpoint', index: j };
       }
     }
   } else if (sel.length > 1) {
@@ -319,6 +323,7 @@ function finishGesture() {
     if (el && el.w < 4 && el.h < 4) {
       board.elements = elements().filter(function (e) { return e.id !== el.id; });
     } else if (el) {
+      if (el.type === 'arrow') bindArrowEndpoints(el);
       changed = true;
       selectedIds = new Set([el.id]);
       onSelectionChanged();
@@ -338,6 +343,10 @@ function finishGesture() {
     if (changed) { pruneSelection(); onSelectionChanged(); }
   } else if (g.type === 'move' || g.type === 'resize' || g.type === 'resize-multi' || g.type === 'rotate' || g.type === 'endpoint') {
     changed = g.before ? (snapshot() !== g.before) : false;
+    if (g.type === 'endpoint') {
+      var elEp = byId(g.elId);
+      if (elEp && elEp.type === 'arrow') bindArrowEndpoints(elEp);
+    }
   }
   if (changed && g.before) commitChange();
   if (g.type === 'create-shape' || g.type === 'create-line' || g.type === 'create-freedraw' || g.type === 'erase') {
@@ -345,6 +354,69 @@ function finishGesture() {
   }
   saveStore();
   requestDraw(true);
+}
+/* Liga as pontas de uma seta às formas sob elas (binding) */
+function bindArrowEndpoints(el) {
+  if (!el || el.type !== 'arrow' || !el.points || el.points.length < 2) return;
+  var display = arrowDisplayPoints(el);
+  [0, display.length - 1].forEach(function (idx) {
+    var wp = worldFromLocal(el, display[idx][0], display[idx][1]);
+    var best = null;
+    var bestD = Infinity;
+    elements().forEach(function (other) {
+      if (other.id === el.id || other.hidden) return;
+      if (['rect', 'ellipse', 'diamond', 'triangle', 'star', 'text', 'image', 'frame', 'sticky'].indexOf(other.type) === -1) return;
+      var l = localFromWorld(other, wp);
+      if (l.x >= -14 && l.x <= other.w + 14 && l.y >= -14 && l.y <= other.h + 14) {
+        var c = elCenter(other);
+        var d = Math.hypot(wp.x - c.x, wp.y - c.y);
+        if (d < bestD) { bestD = d; best = other; }
+      }
+    });
+    var bind = null;
+    if (best) {
+      var bl = localFromWorld(best, wp);
+      bind = { elId: best.id, ax: clamp(bl.x / best.w, 0, 1), ay: clamp(bl.y / best.h, 0, 1) };
+    }
+    if (idx === 0) el.startBind = bind;
+    else el.endBind = bind;
+  });
+}
+var styleClipboard = null;
+function copyStyleSelected() {
+  var s = getSelectedEls()[0];
+  if (!s) { toast('Selecione um elemento para copiar o estilo.'); return; }
+  styleClipboard = {
+    stroke: s.stroke, fill: s.fill, strokeWidth: s.strokeWidth, strokeStyle: s.strokeStyle,
+    opacity: s.opacity, roughness: s.roughness, cornerRadius: s.cornerRadius,
+    arrowStyle: s.arrowStyle, arrowHead: s.arrowHead,
+    fontFamily: s.fontFamily, bold: s.bold, italic: s.italic, fontSize: s.fontSize
+  };
+  toast('Estilo copiado.');
+}
+function pasteStyleSelected() {
+  if (!styleClipboard) { toast('Nenhum estilo copiado (Ctrl+Alt+C).'); return; }
+  var sel = getSelectedEls().filter(function (e) { return !e.locked; });
+  if (!sel.length) { toast('Selecione um elemento para aplicar o estilo.'); return; }
+  sel.forEach(function (el) {
+    Object.assign(el, clone(styleClipboard));
+    if (el.type === 'text') measureTextEl(el);
+  });
+  commitChange();
+  syncStylePanel();
+  requestDraw(true);
+  toast('Estilo aplicado.');
+}
+function flipSelected(axis) {
+  var sel = getSelectedEls().filter(function (e) { return !e.locked; });
+  if (!sel.length) { toast('Selecione um elemento para virar.'); return; }
+  sel.forEach(function (el) {
+    if (axis === 'x') el.flipX = !el.flipX;
+    else el.flipY = !el.flipY;
+  });
+  commitChange();
+  requestDraw(true);
+  toast(axis === 'x' ? 'Virado horizontalmente' : 'Virado verticalmente');
 }
 function snapAngle(p, from, stepDeg) {
   var ang = Math.atan2(p.y - from.y, p.x - from.x);
@@ -424,6 +496,13 @@ function bindCanvasEvents() {
       }
       if (handle && handle.kind === 'endpoint') {
         var ele = sel[0];
+        if (e.altKey && ele.points && ele.points.length > 2) {
+          ele.points.splice(handle.index, 1);
+          normalizePoints(ele);
+          commitChange();
+          requestDraw(true);
+          return;
+        }
         gesture = { type: 'endpoint', before: before, elId: ele.id, index: handle.index };
         return;
       }
@@ -443,6 +522,15 @@ function bindCanvasEvents() {
         };
         return;
       }
+      if (e.altKey && e.shiftKey) {
+        var picked = topAt(world);
+        if (picked) {
+          defaults.stroke = picked.stroke;
+          syncStylePanel();
+          toast('Cor capturada: ' + picked.stroke);
+          return;
+        }
+      }
       var hit = topAt(world);
       if (hit) {
         if (e.shiftKey) {
@@ -450,6 +538,16 @@ function bindCanvasEvents() {
           if (!selectedIds.has(hit.id)) { gesture = null; return; }
         } else if (!selectedIds.has(hit.id)) {
           selectElement(hit, false);
+        }
+        if (e.altKey && !e.shiftKey) {
+          var copies = getSelectedEls().map(function (x) {
+            var c = clone(stripInternal([x])[0]);
+            c.id = uid();
+            board.elements.push(c);
+            return c;
+          });
+          rehydrateImages(copies);
+          selectedIds = new Set(copies.map(function (c) { return c.id; }));
         }
         var orig = {};
         getSelectedEls().forEach(function (x) { orig[x.id] = { x: x.x, y: y0(x) }; });
@@ -463,6 +561,33 @@ function bindCanvasEvents() {
       return;
     }
 
+    if (currentTool === 'stamp' && window.__stampDef) {
+      var def = window.__stampDef;
+      var elStamp;
+      if (def.kind === 'custom') {
+        elStamp = clone(def.el);
+        elStamp.id = uid();
+        elStamp.x = world.x - elStamp.w / 2;
+        elStamp.y = world.y - elStamp.h / 2;
+      } else {
+        elStamp = makeElement(def.type, world.x - def.w / 2, world.y - def.h / 2, def.w, def.h, {
+          fill: def.fill, stroke: def.stroke, roughness: def.roughness, cornerRadius: def.cornerRadius || 10
+        });
+        if (def.type === 'arrow') elStamp.points = [[2, def.h / 2], [def.w - 2, def.h / 2]];
+        if (def.label) elStamp.label = def.label;
+        if (def.angle) elStamp.angle = def.angle;
+      }
+      board.elements.push(elStamp);
+      rehydrateImages([elStamp]);
+      selectedIds = new Set([elStamp.id]);
+      commitChange();
+      onSelectionChanged();
+      syncLayers();
+      requestDraw(true);
+      setActiveTool('select');
+      return;
+    }
+
     if (currentTool === 'text') {
       var hitT = topAt(world);
       if (hitT && hitT.type === 'text') openTextEditor('text', hitT, world);
@@ -473,6 +598,14 @@ function bindCanvasEvents() {
     if (currentTool === 'eraser') {
       gesture = { type: 'erase', before: before, erasedAny: false };
       if (eraseAt(world)) gesture.erasedAny = true;
+      return;
+    }
+
+    if (currentTool === 'laser') {
+      laserTrail.length = 0;
+      laserTrail.push({ x: pos.x, y: pos.y, t: performance.now() });
+      gesture = { type: 'laser' };
+      requestDraw();
       return;
     }
 
@@ -501,6 +634,16 @@ function bindCanvasEvents() {
     var sp = snapToGrid ? snapPoint(world) : world;
     var sh = makeElement(currentTool, sp.x, sp.y, 2, 2);
     sh.labelFontSize = 0;
+    if (currentTool === 'sticky') {
+      sh.fill = '#fff3bf';
+      sh.stroke = '#e67700';
+      sh.cornerRadius = 8;
+      sh.roughness = 0.35;
+    }
+    if (currentTool === 'frame') {
+      sh.fill = 'transparent';
+      sh.cornerRadius = 12;
+    }
     board.elements.push(sh);
     gesturePreviewEl = sh;
     gesture = { type: 'create-shape', before: before, createdId: sh.id, startWorld: sp };
@@ -550,14 +693,46 @@ function bindCanvasEvents() {
       camera.y = g.startCam.y + dy;
       minimapDirty = true;
       requestDraw();
+    } else if (g.type === 'laser') {
+      laserTrail.push({ x: pos.x, y: pos.y, t: performance.now() });
+      requestDraw();
     } else if (g.type === 'move') {
       var mdx = world.x - g.startWorld.x, mdy = world.y - g.startWorld.y;
       if (snapToGrid) { mdx = Math.round(mdx / GRID_STEP) * GRID_STEP; mdy = Math.round(mdy / GRID_STEP) * GRID_STEP; }
       if (e.shiftKey) { if (Math.abs(mdx) > Math.abs(mdy)) mdy = 0; else mdx = 0; }
+      g.guideX = null;
+      g.guideY = null;
       Object.keys(g.orig).forEach(function (id) {
         var el = byId(id);
         if (el && !el.locked) { el.x = g.orig[id].x + mdx; el.y = g.orig[id].y + mdy; }
       });
+      if (!snapToGrid) {
+        var selEls = getSelectedEls();
+        var bb = boundsOf(selEls);
+        if (bb) {
+          var thrG = 8 / camera.zoom;
+          var bestAdjX = 0, bestGX = null, bestDX = Infinity;
+          var bestAdjY = 0, bestGY = null, bestDY = Infinity;
+          elements().forEach(function (other) {
+            if (selectedIds.has(other.id) || other.hidden || other.locked) return;
+            var ob = aabbOf(other);
+            [ob.minX, (ob.minX + ob.maxX) / 2, ob.maxX].forEach(function (lineX) {
+              [bb.minX, (bb.minX + bb.maxX) / 2, bb.maxX].forEach(function (mineX) {
+                var adjX = lineX - mineX;
+                if (Math.abs(adjX) <= thrG && Math.abs(adjX) < bestDX) { bestDX = Math.abs(adjX); bestAdjX = adjX; bestGX = lineX; }
+              });
+            });
+            [ob.minY, (ob.minY + ob.maxY) / 2, ob.maxY].forEach(function (lineY) {
+              [bb.minY, (bb.minY + bb.maxY) / 2, bb.maxY].forEach(function (mineY) {
+                var adjY = lineY - mineY;
+                if (Math.abs(adjY) <= thrG && Math.abs(adjY) < bestDY) { bestDY = Math.abs(adjY); bestAdjY = adjY; bestGY = lineY; }
+              });
+            });
+          });
+          if (bestGX !== null) { selEls.forEach(function (el) { el.x += bestAdjX; }); g.guideX = bestGX; }
+          if (bestGY !== null) { selEls.forEach(function (el) { el.y += bestAdjY; }); g.guideY = bestGY; }
+        }
+      }
       minimapDirty = true;
       requestDraw();
     } else if (g.type === 'marquee') {
@@ -583,6 +758,10 @@ function bindCanvasEvents() {
         if (e.shiftKey) {
           var sx = Math.max(Math.abs(cur.x - sw.x), Math.abs(cur.y - sw.y));
           cur = { x: sw.x + (cur.x < sw.x ? -sx : sx), y: sw.y + (cur.y < sw.y ? -sx : sx) };
+        }
+        if (el2.type === 'sticky') {
+          var ss = Math.max(Math.abs(cur.x - sw.x), Math.abs(cur.y - sw.y));
+          cur = { x: sw.x + (cur.x < sw.x ? -ss : ss), y: sw.y + (cur.y < sw.y ? -ss : ss) };
         }
         el2.x = Math.min(sw.x, cur.x);
         el2.y = Math.min(sw.y, cur.y);
@@ -670,8 +849,34 @@ function bindCanvasEvents() {
     var world = screenToWorld(pos.x, pos.y);
     var hit = topAt(world);
     if (!hit) return;
+    if ((hit.type === 'line' || hit.type === 'arrow') && hit.points && hit.points.length >= 2) {
+      var lp = localFromWorld(hit, world);
+      var disp = hit.type === 'arrow' ? arrowDisplayPoints(hit) : hit.points;
+      var bestSeg = -1;
+      var bestDist = Infinity;
+      var bestPt = null;
+      for (var si = 1; si < disp.length; si++) {
+        var sa = { x: disp[si - 1][0], y: disp[si - 1][1] };
+        var sb = { x: disp[si][0], y: disp[si][1] };
+        var vx = sb.x - sa.x, vy = sb.y - sa.y;
+        var len2 = vx * vx + vy * vy;
+        var tt = len2 ? clamp(((lp.x - sa.x) * vx + (lp.y - sa.y) * vy) / len2, 0, 1) : 0;
+        var proj = { x: sa.x + vx * tt, y: sa.y + vy * tt };
+        var dd2 = Math.hypot(lp.x - proj.x, lp.y - proj.y);
+        if (dd2 < bestDist) { bestDist = dd2; bestSeg = si; bestPt = proj; }
+      }
+      if (bestSeg > 0 && bestPt) {
+        selectElement(hit, false);
+        hit.points.splice(bestSeg, 0, [bestPt.x, bestPt.y]);
+        normalizePoints(hit);
+        commitChange();
+        requestDraw(true);
+        toast('Ponto adicionado. Arraste-o para ajustar; Alt+clique remove um ponto.');
+      }
+      return;
+    }
     if (hit.type === 'text') { selectElement(hit, false); openTextEditor('text', hit, world); }
-    else if (['rect', 'ellipse', 'diamond', 'triangle', 'star'].indexOf(hit.type) !== -1) {
+    else if (['rect', 'ellipse', 'diamond', 'triangle', 'star', 'frame', 'sticky'].indexOf(hit.type) !== -1) {
       selectElement(hit, false);
       openTextEditor('label', hit, world);
     }
@@ -779,12 +984,13 @@ function bindKeyboard() {
       if (lk === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
       else if ((lk === 'z' && e.shiftKey) || lk === 'y') { e.preventDefault(); redo(); }
       else if (lk === 'a') { e.preventDefault(); selectedIds = new Set(elements().filter(function (x) { return !x.hidden && !x.locked; }).map(function (x) { return x.id; })); onSelectionChanged(); }
-      else if (lk === 'c') copySelected();
+      else if (lk === 'c') { if (e.altKey) copyStyleSelected(); else copySelected(); }
       else if (lk === 'x') { copySelected(); var s = getSelectedEls(); if (s.length) removeElements(s.map(function (x) { return x.id; })); }
-      else if (lk === 'v') { e.preventDefault(); pasteClipboard(); }
+      else if (lk === 'v') { e.preventDefault(); if (e.altKey) pasteStyleSelected(); else pasteClipboard(); }
       else if (lk === 'd') { e.preventDefault(); duplicateSelected(); }
       else if (lk === 'g') { e.preventDefault(); if (e.shiftKey) ungroupSelected(); else groupSelected(); }
       else if (lk === 's') { e.preventDefault(); exportJSON(); toast('Arquivo salvo (JSON)'); }
+      else if (lk === 'f') { e.preventDefault(); openCanvasSearch(); }
       return;
     }
 
@@ -816,9 +1022,15 @@ function bindKeyboard() {
 
     var toolKeys = {
       v: 'select', h: 'hand', p: 'freedraw', x: 'freedraw', e: 'eraser',
-      r: 'rect', o: 'ellipse', d: 'diamond', l: 'line', a: 'arrow', t: 'text'
+      r: 'rect', o: 'ellipse', d: 'diamond', l: 'line', a: 'arrow', t: 'text',
+      f: 'frame', n: 'sticky', k: 'laser'
     };
     var lk2 = key.toLowerCase();
+    if (e.shiftKey && (lk2 === 'h' || lk2 === 'v')) {
+      e.preventDefault();
+      flipSelected(lk2 === 'h' ? 'x' : 'y');
+      return;
+    }
     if (toolKeys[lk2] && !e.altKey) { setActiveTool(toolKeys[lk2]); return; }
     if (lk2 === 'g') { toggleGrid(); }
   });

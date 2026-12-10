@@ -17,6 +17,12 @@ var PAPER_PRESETS = [
   { name: 'Noite', value: '#171822' }
 ];
 var FONT_STACK = "'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif";
+var FONT_STACKS = {
+  sans: FONT_STACK,
+  serif: "Georgia, 'Times New Roman', serif",
+  mono: "Consolas, 'Courier New', monospace",
+  hand: "'Segoe Print', 'Bradley Hand', cursive"
+};
 var GRID_STEP = 20;
 
 var WIDTHS = { thin: 1.8, medium: 3.2, bold: 5.2 };
@@ -29,7 +35,12 @@ var defaults = {
   opacity: 1,
   roughness: 0.6,
   cornerRadius: 14,
-  fontSize: 20
+  fontSize: 20,
+  arrowStyle: 'straight',
+  arrowHead: 'end',
+  fontFamily: 'sans',
+  bold: false,
+  italic: false
 };
 
 /* ---------- estado global ---------- */
@@ -74,6 +85,16 @@ function makeElement(type, x, y, w, h, extra) {
     points: null,
     text: '',
     fontSize: defaults.fontSize,
+    fontFamily: defaults.fontFamily,
+    bold: defaults.bold,
+    italic: defaults.italic,
+    arrowStyle: defaults.arrowStyle,
+    arrowHead: defaults.arrowHead,
+    flipX: false,
+    flipY: false,
+    crop: null,
+    startBind: null,
+    endBind: null,
     src: ''
   };
   if (extra) Object.assign(el, extra);
@@ -87,7 +108,7 @@ function friendlyName(el) {
   var names = {
     rect: 'Retângulo', ellipse: 'Elipse', diamond: 'Losango', triangle: 'Triângulo',
     star: 'Estrela', line: 'Linha', arrow: 'Seta', freedraw: 'Desenho livre',
-    text: 'Texto', image: 'Imagem'
+    text: 'Texto', image: 'Imagem', frame: 'Moldura', sticky: 'Nota adesiva'
   };
   return names[el.type] || el.type;
 }
@@ -285,10 +306,32 @@ function localFromWorld(el, p) {
   return { x: r.x + el.w / 2, y: r.y + el.h / 2 };
 }
 function cornersWorld(el) {
-  return [
+  var cs = [
     worldFromLocal(el, 0, 0), worldFromLocal(el, el.w, 0),
     worldFromLocal(el, el.w, el.h), worldFromLocal(el, 0, el.h)
   ];
+  if ((el.type === 'arrow' || el.type === 'line') && el.points) {
+    arrowDisplayPoints(el).forEach(function (pt) { cs.push(worldFromLocal(el, pt[0], pt[1])); });
+  }
+  return cs;
+}
+/* Pontos de exibição de setas ligadas (binding): extremidade segue a forma */
+function arrowDisplayPoints(el) {
+  if (!el || !el.points) return el ? el.points : [];
+  var pts = el.points.map(function (p) { return [p[0], p[1]]; });
+  function applyBind(bind, idx) {
+    if (!bind) return;
+    var target = byId(bind.elId);
+    if (!target) return;
+    var wp = worldFromLocal(target, clamp(bind.ax, 0, 1) * target.w, clamp(bind.ay, 0, 1) * target.h);
+    var lp = localFromWorld(el, wp);
+    pts[idx] = [lp.x, lp.y];
+  }
+  if (el.type === 'arrow') {
+    applyBind(el.startBind, 0);
+    applyBind(el.endBind, pts.length - 1);
+  }
+  return pts;
 }
 function aabbOf(el) {
   var cs = cornersWorld(el);
@@ -337,9 +380,10 @@ function hitElement(el, p) {
   if (el.type === 'line' || el.type === 'arrow' || el.type === 'freedraw') {
     if (!el.points || el.points.length < 2) return false;
     var thr = Math.max(10 / camera.zoom, el.strokeWidth * 1.4);
-    for (var i = 1; i < el.points.length; i++) {
-      var a = { x: el.points[i - 1][0], y: el.points[i - 1][1] };
-      var b = { x: el.points[i][0], y: el.points[i][1] };
+    var pts = el.type === 'arrow' ? arrowDisplayPoints(el) : el.points;
+    for (var i = 1; i < pts.length; i++) {
+      var a = { x: pts[i - 1][0], y: pts[i - 1][1] };
+      var b = { x: pts[i][0], y: pts[i][1] };
       if (distToSegment({ x: x, y: y }, a, b) <= thr) return true;
     }
     return false;
@@ -400,7 +444,11 @@ function measureTextEl(el) {
   el.w = Math.max(10, Math.ceil(w));
   el.h = Math.max(10, Math.ceil(lines.length * el.fontSize * 1.3));
 }
-function textFont(el) { return '600 ' + el.fontSize + 'px ' + FONT_STACK; }
+function styleFont(el, size) {
+  return (el && el.italic ? 'italic ' : '') + (el && el.bold ? '700 ' : '600 ') + size + 'px ' +
+    ((el && FONT_STACKS[el.fontFamily]) || FONT_STACK);
+}
+function textFont(el) { return styleFont(el, el.fontSize); }
 function labelFontSize(el) {
   if (el.labelFontSize > 0) return el.labelFontSize;
   return clamp(Math.min(el.w, el.h) * 0.14, 11, 22);
@@ -408,7 +456,7 @@ function labelFontSize(el) {
 function wrapLabel(el) {
   var fs = labelFontSize(el);
   var m = measureCtx;
-  m.font = '600 ' + fs + 'px ' + FONT_STACK;
+  m.font = styleFont(el, fs);
   var maxW = Math.max(20, el.w - 20);
   var out = [];
   (el.label || '').split('\n').forEach(function (para) {
@@ -434,6 +482,7 @@ function removeElements(ids) {
   onSelectionChanged();
   syncLayers();
   requestDraw(true);
+  toast(ids.length === 1 ? 'Elemento excluído.' : 'Elementos excluídos.', 'Desfazer', function () { undo(); });
 }
 function duplicateSelected() {
   var sel = getSelectedEls().filter(function (e) { return !e.hidden; });

@@ -6,7 +6,7 @@
 <title>Traço Livre — Quadro de desenho</title>
 <meta name="description" content="Quadro de desenho infinito, original e sem dependências: desenhe, organize e exporte em PNG, SVG ou JSON.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237048e8'/%3E%3Cpath d='M12 42c7-18 12-20 17-8s9 12 23-6' fill='none' stroke='white' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body class="dark">
 
@@ -89,6 +89,9 @@
   <button type="button" class="tool-btn" data-tool="star" title="Estrela" aria-label="Estrela">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m12 3.4 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6-4.3-4.2 6-.9Z"/></svg>
   </button>
+  <button type="button" class="tool-btn" data-tool="frame" title="Moldura (F)" aria-label="Moldura">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="14" rx="2" stroke-dasharray="4 3"/><path d="M7.5 5V3.6h6"/></svg>
+  </button>
   <span class="tool-sep"></span>
   <button type="button" class="tool-btn" data-tool="line" title="Linha (L)" aria-label="Linha">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M5 19 19 5"/><circle cx="5" cy="19" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="5" r="1.6" fill="currentColor" stroke="none"/></svg>
@@ -100,10 +103,24 @@
   <button type="button" class="tool-btn" data-tool="text" title="Texto (T)" aria-label="Texto">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4.5 5.5h15M12 5.5V19"/><path d="M9 19h6" stroke-width="2"/></svg>
   </button>
+  <button type="button" class="tool-btn" data-tool="sticky" title="Nota adesiva (N)" aria-label="Nota adesiva">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3.5h8L19 8.5v12H6Z"/><path d="M14 3.5v5h5M9.2 12.5h5.6M9.2 16h5.6"/></svg>
+  </button>
   <button type="button" id="btnImageTool" class="tool-btn" title="Inserir imagem" aria-label="Inserir imagem">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.5" fill="currentColor" stroke="none"/><path d="m4.5 18.5 5-5 3.5 3.2 2.6-2.7 3.9 3.6"/></svg>
   </button>
+  <button type="button" class="tool-btn" data-tool="laser" title="Apontador laser (K)" aria-label="Apontador laser">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8V6M12 18v3.2M2.8 12H6M18 12h3.2"/></svg>
+  </button>
 </nav>
+
+<div id="canvasSearch" class="canvas-search glass hidden" role="search">
+  <input type="text" id="canvasSearchInput" placeholder="Buscar texto no quadro..." aria-label="Buscar texto no quadro">
+  <span id="canvasSearchInfo"></span>
+  <button type="button" id="btnSearchPrev" class="mini-btn" title="Anterior (Shift+Enter)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 14.5 7-7 7 7"/></svg></button>
+  <button type="button" id="btnSearchNext" class="mini-btn" title="Próximo (Enter)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9.5 7 7 7-7"/></svg></button>
+  <button type="button" id="btnSearchClose" class="mini-btn" title="Fechar (Esc)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
 
 <!-- ===== Ações (direita) ===== -->
 <div class="topbar topbar-right glass">
@@ -131,6 +148,9 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M9.2 9a3 3 0 1 1 4.3 2.8c-.8.4-1.5 1-1.5 2.2"/><circle cx="12" cy="17.6" r="1.15" fill="currentColor" stroke="none"/></svg>
   </button>
   <span class="tool-sep"></span>
+  <button type="button" id="btnAI" class="icon-btn" title="IA — Google AI Studio (sua chave)" aria-label="Inteligência artificial">
+    <svg viewBox="0 0 24 24" width="19" height="19"><path fill="currentColor" d="M10.5 3l1.7 4.8L17 9.5l-4.8 1.7L10.5 16l-1.7-4.8L4 9.5l4.8-1.7Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M18.8 13l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/></svg>
+  </button>
   <button type="button" id="btnExportOpen" class="primary-btn" title="Exportar como PNG, SVG ou copiar">
     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M4.5 19.5h15"/></svg>
     Exportar
@@ -194,6 +214,26 @@
         <button type="button" class="seg-btn" data-value="dotted" title="Pontilhado"><span class="sample-line dotted"></span></button>
       </div>
     </section>
+    <section class="props-section">
+      <h3>Setas</h3>
+      <div class="slider-row" style="grid-template-columns:98px 1fr">
+        <label for="arrowStyleSel">Traçado</label>
+        <select id="arrowStyleSel" class="props-select">
+          <option value="straight">Reta</option>
+          <option value="elbow">Cotovelo</option>
+          <option value="curve">Curva</option>
+        </select>
+      </div>
+      <div class="slider-row" style="grid-template-columns:98px 1fr">
+        <label for="arrowHeadSel">Pontas</label>
+        <select id="arrowHeadSel" class="props-select">
+          <option value="end">Só no fim</option>
+          <option value="both">Nas duas pontas</option>
+          <option value="none">Nenhuma</option>
+        </select>
+      </div>
+      <p class="props-hint">Setas perto de uma forma “grudam” nela e a acompanham ao mover. Arrastar a ponta para longe solta.</p>
+    </section>
     <section class="props-section sliders">
       <div class="slider-row">
         <label for="roughRange">Efeito à mão</label>
@@ -215,10 +255,45 @@
         <output id="fontVal">20px</output>
         <input type="range" id="fontRange" min="10" max="72" step="1" value="20">
       </div>
+      <div class="slider-row" style="grid-template-columns:98px 1fr">
+        <label for="ffSel">Família</label>
+        <select id="ffSel" class="props-select">
+          <option value="sans">Sistema</option>
+          <option value="serif">Serifada</option>
+          <option value="mono">Monoespaçada</option>
+          <option value="hand">À mão</option>
+        </select>
+      </div>
+      <div class="seg-row" style="margin-top:4px">
+        <button type="button" id="btnBoldStyle" class="seg-btn" title="Negrito"><strong>B</strong></button>
+        <button type="button" id="btnItalicStyle" class="seg-btn" title="Itálico"><em>I</em></button>
+      </div>
+    </section>
+    <section class="props-section" id="imageCropSection" style="display:none">
+      <h3>Recortar imagem</h3>
+      <div class="slider-row">
+        <label for="cropX">Esquerda</label><output id="cropXVal">0%</output>
+        <input type="range" id="cropX" min="0" max="90" step="1" value="0">
+      </div>
+      <div class="slider-row">
+        <label for="cropY">Topo</label><output id="cropYVal">0%</output>
+        <input type="range" id="cropY" min="0" max="90" step="1" value="0">
+      </div>
+      <div class="slider-row">
+        <label for="cropW">Largura</label><output id="cropWVal">100%</output>
+        <input type="range" id="cropW" min="10" max="100" step="1" value="100">
+      </div>
+      <div class="slider-row">
+        <label for="cropH">Altura</label><output id="cropHVal">100%</output>
+        <input type="range" id="cropH" min="10" max="100" step="1" value="100">
+      </div>
     </section>
     <section class="props-section actions">
       <button type="button" id="btnDupQuick" class="ghost-btn wide">Duplicar seleção</button>
       <button type="button" id="btnDeleteQuick" class="ghost-btn wide danger-ghost">Excluir seleção</button>
+      <h3 style="margin-top:14px">Biblioteca de carimbos</h3>
+      <div id="libraryRow" class="library-row"></div>
+      <button type="button" id="btnSaveStamp" class="ghost-btn wide">Salvar seleção como carimbo</button>
       <p class="props-hint">Sem seleção, o estilo vale para os próximos desenhos. Com seleção, vale para o que estiver selecionado.</p>
     </section>
   </div>
@@ -284,8 +359,53 @@
   <div class="menu-sep"></div>
   <button type="button" data-ctx="fit"><span>Enquadrar tudo</span><kbd>0</kbd></button>
   <button type="button" data-ctx="export-open"><span>Exportar imagem…</span></button>
+  <button type="button" data-ctx="flip-h"><span>Virar horizontal</span><kbd>Shift+H</kbd></button>
+  <button type="button" data-ctx="flip-v"><span>Virar vertical</span><kbd>Shift+V</kbd></button>
   <div class="menu-sep"></div>
   <button type="button" data-ctx="delete" class="danger-item"><span>Excluir</span><kbd>Del</kbd></button>
+</div>
+
+<!-- ===== Modal IA (Google AI Studio) ===== -->
+<div id="aiModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
+  <div class="modal glass-strong">
+    <button type="button" class="mini-btn modal-x" data-close-modal="1" aria-label="Fechar" title="Fechar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <h2 id="aiTitle">IA — Google AI Studio</h2>
+    <p class="modal-sub">Sua chave fica salva <strong>só neste aparelho</strong> e é usada para chamar a API do Google. <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Pegue sua chave no Google AI Studio</a>.</p>
+    <label class="field-row" style="flex-direction:column;align-items:stretch;gap:7px">
+      <span>Chave de API</span>
+      <input type="password" id="aiApiKeyInput" class="props-select" style="width:100%" placeholder="AIza..." autocomplete="off">
+    </label>
+    <label class="field-row">
+      <span>Modelo</span>
+      <select id="aiModelSel" class="props-select">
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash (rápido)</option>
+        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (econômico)</option>
+        <option value="gemini-2.5-pro">Gemini 2.5 Pro (qualidade)</option>
+      </select>
+    </label>
+    <div class="modal-actions" style="grid-template-columns:1fr 1fr 1fr;gap:8px">
+      <button type="button" id="btnAISaveKey" class="ghost-btn">Salvar chave</button>
+      <button type="button" id="btnAITest" class="ghost-btn">Testar conexão</button>
+      <button type="button" id="btnAIRemoveKey" class="ghost-btn danger-ghost">Remover</button>
+    </div>
+    <label class="field-row">
+      <span>O que fazer</span>
+      <select id="aiActionSel" class="props-select">
+        <option value="new">Criar desenho novo</option>
+        <option value="add">Adicionar ao quadro atual</option>
+      </select>
+    </label>
+    <label class="field-row" style="flex-direction:column;align-items:stretch;gap:7px">
+      <span>Descreva o desenho</span>
+      <textarea id="aiPromptInput" class="props-select" rows="4" style="width:100%;resize:vertical" placeholder="Ex.: fluxograma de login com início, usuário/senha, decisão e fim"></textarea>
+    </label>
+    <p id="aiStatus" class="modal-note">A IA recebe a sua descrição e desenha as formas no quadro.</p>
+    <div class="modal-actions">
+      <button type="button" id="btnAIGenerate" class="primary-btn wide">Gerar com IA</button>
+    </div>
+  </div>
 </div>
 
 <!-- ===== Modal exportar ===== -->
@@ -312,6 +432,8 @@
       <button type="button" id="btnExportPNG" class="primary-btn wide">Baixar PNG</button>
       <button type="button" id="btnExportSVG" class="ghost-btn wide">Baixar SVG (vetor)</button>
       <button type="button" id="btnCopyPNG" class="ghost-btn wide">Copiar como imagem</button>
+      <button type="button" id="btnSharePNG" class="ghost-btn wide">Compartilhar imagem…</button>
+      <button type="button" id="btnExportToMap" class="ghost-btn wide" style="display:none">Enviar para o mapa mental</button>
     </div>
     <p class="modal-note">Para continuar editando depois, use <strong>Menu → Salvar desenho</strong> (.json) — ele guarda tudo e pode ser reaberto a qualquer momento.</p>
   </div>
@@ -350,12 +472,13 @@
 <input type="file" id="jsonFile" accept=".json,application/json" hidden>
 <input type="file" id="imageFile" accept="image/*" multiple hidden>
 
-<script src="js/util.js?v=5"></script>
-<script src="js/model.js?v=5"></script>
-<script src="js/render.js?v=5"></script>
-<script src="js/interact.js?v=5"></script>
-<script src="js/export.js?v=5"></script>
-<script src="js/ui.js?v=5"></script>
-<script src="js/main.js?v=5"></script>
+<script src="js/util.js?v=7"></script>
+<script src="js/model.js?v=7"></script>
+<script src="js/render.js?v=7"></script>
+<script src="js/interact.js?v=7"></script>
+<script src="js/export.js?v=7"></script>
+<script src="js/ui.js?v=7"></script>
+<script src="js/ai.js?v=7"></script>
+<script src="js/main.js?v=7"></script>
 </body>
 </html>

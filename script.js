@@ -4,6 +4,23 @@
  */
 
 const MAPS_STORAGE_KEY = 'synapse-maps:v1';
+const FONT_FAMILIES = {
+  sans: "'Segoe UI', system-ui, -apple-system, Arial, sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  mono: "Consolas, 'Courier New', monospace",
+  hand: "'Segoe Print', 'Bradley Hand', cursive"
+};
+/* Paletas nomeadas estilo "Smart Color Theme" (fundo + cores por ramo) */
+const MAP_PALETTES = [
+  { id: 'aurora', name: 'Aurora', bg: '#f8fafc', root: '#6366f1', colors: ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'] },
+  { id: 'oceano', name: 'Oceano', bg: '#eff6ff', root: '#0369a1', colors: ['#0284c7', '#0891b2', '#0d9488', '#2563eb', '#059669', '#0284c7'] },
+  { id: 'floresta', name: 'Floresta', bg: '#f0fdf4', root: '#15803d', colors: ['#16a34a', '#65a30d', '#059669', '#84cc16', '#047857', '#15803d'] },
+  { id: 'por-do-sol', name: 'Pôr do sol', bg: '#fff7ed', root: '#c2410c', colors: ['#ea580c', '#f59e0b', '#e11d48', '#d97706', '#db2777', '#f97316'] },
+  { id: 'pastel', name: 'Pastel', bg: '#fdf4ff', root: '#a21caf', colors: ['#d946ef', '#818cf8', '#38bdf8', '#4ade80', '#fbbf24', '#f472b6'] },
+  { id: 'terracota', name: 'Terracota', bg: '#faf5f0', root: '#9a3412', colors: ['#c2410c', '#b45309', '#a16207', '#92400e', '#9a3412', '#78716c'] },
+  { id: 'noite', name: 'Noite', bg: '#0f172a', root: '#818cf8', colors: ['#818cf8', '#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa'] },
+  { id: 'grafite', name: 'Grafite', bg: '#1e293b', root: '#e2e8f0', colors: ['#94a3b8', '#cbd5e1', '#64748b', '#e2e8f0', '#7dd3fc', '#a5b4fc'] }
+];
 
 class MiMindApp {
   constructor() {
@@ -38,6 +55,10 @@ class MiMindApp {
     this.selectedNodeId = null;
     this.selectedIds = new Set();
     this.selectedRelationId = null;
+    this.selectedBoundaryId = null;
+    this.focusNodeId = null;
+    this.filter = { tag: '', openOnly: false };
+    this.outlineOpen = false;
     this.editingNodeId = null;
     this.clipboardNode = null;
     this.connectMode = false;
@@ -75,6 +96,8 @@ class MiMindApp {
     const titleInput = document.getElementById('mapTitleInput');
     if (titleInput) titleInput.value = this.data.title || '';
     this.render();
+    this.renderCustomTemplates();
+    this.checkDrawHandoff();
   }
 
   // Salva no histórico para desfazer/refazer
@@ -88,6 +111,7 @@ class MiMindApp {
   }
 
   undo() {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
     if (this.historyIndex > 0) {
       this.historyIndex--;
       this.data = this.normalizeData(JSON.parse(this.history[this.historyIndex]));
@@ -148,6 +172,7 @@ class MiMindApp {
 
   // Adiciona nó filho
   addChildNode(parentId = this.selectedNodeId) {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
     const parent = this.findNode(parentId) || this.data.root;
     if (!parent) return;
 
@@ -181,6 +206,7 @@ class MiMindApp {
 
   // Adiciona nó irmão
   addSiblingNode(siblingId = this.selectedNodeId) {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
     if (!siblingId || siblingId === this.data.root.id) {
       return this.addChildNode(this.data.root.id);
     }
@@ -217,6 +243,7 @@ class MiMindApp {
 
   // Exclui nó (inclui flutuantes; limpa relações ligadas a ele)
   deleteNode(id = this.selectedNodeId) {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
     if (!id || id === this.data.root.id) return; // Não exclui raiz
 
     const parent = this.findParent(id);
@@ -225,21 +252,25 @@ class MiMindApp {
       this.selectedNodeId = parent.id;
       this.selectedIds = new Set([parent.id]);
       this.data.relations = (this.data.relations || []).filter(r => r.from !== id && r.to !== id);
+      this.data.boundaries = (this.data.boundaries || []).map(b => ({ id: b.id, label: b.label, nodeIds: (b.nodeIds || []).filter(nid => nid !== id) })).filter(b => b.nodeIds.length >= 2);
       this.selectedRelationId = null;
       this.saveState();
       this.recalculatePositions();
       this.render();
+      this.showAppToast('Nó excluído.', 'Desfazer', () => this.undo());
       return;
     }
     const fi = (this.data.floating || []).findIndex(f => f.id === id);
     if (fi >= 0) {
       this.data.floating.splice(fi, 1);
       this.data.relations = (this.data.relations || []).filter(r => r.from !== id && r.to !== id);
+      this.data.boundaries = (this.data.boundaries || []).map(b => ({ id: b.id, label: b.label, nodeIds: (b.nodeIds || []).filter(nid => nid !== id) })).filter(b => b.nodeIds.length >= 2);
       this.selectedNodeId = this.data.root.id;
       this.selectedIds = new Set([this.data.root.id]);
       this.selectedRelationId = null;
       this.saveState();
       this.render();
+      this.showAppToast('Nó excluído.', 'Desfazer', () => this.undo());
     }
   }
 
@@ -272,6 +303,9 @@ class MiMindApp {
     const layoutMode = this.data.layout || 'balanced';
     if (layoutMode === 'right') { this.layoutRightOnly(); return; }
     if (layoutMode === 'down') { this.layoutDown(); return; }
+    if (layoutMode === 'timeline') { this.layoutTimeline(); return; }
+    if (layoutMode === 'fishbone') { this.layoutFishbone(); return; }
+    if (layoutMode === 'matrix') { this.layoutMatrix(); return; }
 
     const rightChildren = [];
     const leftChildren = [];
@@ -356,11 +390,15 @@ class MiMindApp {
     this.nodesLayer.innerHTML = '';
     this.connectionsGroup.innerHTML = '';
     this.applyTheme();
+    this._focusSet = this.computeFocusSet();
+    this._filterSet = this.computeFilterSet();
 
     const renderNodeAndLinks = (node, isRoot = false) => {
       // Elemento DOM do Nó
       const nodeEl = document.createElement('div');
-      nodeEl.className = `mind-node shape-${node.shape || 'rounded'} ${isRoot ? 'root-node' : ''} ${((this.selectedIds && this.selectedIds.has(node.id)) || this.selectedNodeId === node.id) ? 'selected' : ''} ${node.done ? 'is-done' : ''}`;
+      const lvl = Math.max(0, this.getNodeLevel(node));
+      const dimmedNode = (this._focusSet && !this._focusSet.has(node.id)) || (this._filterSet && !this._filterSet.has(node.id));
+      nodeEl.className = `mind-node shape-${node.shape || 'rounded'} level-${Math.min(3, lvl)} ${isRoot ? 'root-node' : ''} ${((this.selectedIds && this.selectedIds.has(node.id)) || this.selectedNodeId === node.id) ? 'selected' : ''} ${node.done ? 'is-done' : ''} ${dimmedNode ? 'dimmed-node' : ''}`;
       nodeEl.style.backgroundColor = node.color || '#4A90E2';
       nodeEl.style.color = node.textColor || '#ffffff';
       nodeEl.dataset.id = node.id;
@@ -396,6 +434,7 @@ class MiMindApp {
 
     renderNodeAndLinks(this.data.root, true);
     (this.data.floating || []).forEach(f => renderNodeAndLinks(f, false));
+    this.drawBoundaries();
     this.drawRelations();
     this.updatePropsPanel();
     this.syncNodeToolbar();
@@ -429,8 +468,8 @@ class MiMindApp {
     path.setAttribute('d', d);
     path.setAttribute('class', 'branch-path');
     path.setAttribute('stroke', child.color || '#4A90E2');
-    path.setAttribute('stroke-width', Math.max(2, 4 - this.getNodeLevel(child) * 0.6));
-    path.setAttribute('stroke-opacity', '0.85');
+    path.setAttribute('stroke-width', Math.max(1.4, 5.2 - this.getNodeLevel(child) * 0.8));
+    path.setAttribute('stroke-opacity', (this._focusSet && !this._focusSet.has(child.id)) ? '0.12' : '0.9');
     if (this.data.theme && this.data.theme.dashed) path.setAttribute('stroke-dasharray', '8 6');
 
     this.connectionsGroup.appendChild(path);
@@ -439,6 +478,8 @@ class MiMindApp {
   // Edição de texto do nó com textarea sobre o nó (confiável no celular;
   // contentEditable não recebia foco/teclado de forma confiável na WebView)
   startEditing(nodeId) {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura. Desligue em Propriedades → Mapa.'); return; }
+    if (this.outlineOpen) return;
     const node = this.findNode(nodeId);
     const nodeEl = this.nodesLayer.querySelector(`[data-id="${nodeId}"]`);
     const editor = document.getElementById('nodeEditor');
@@ -547,9 +588,10 @@ class MiMindApp {
     return {
       title: "",
       layout: "balanced",
-      theme: { bg: "#f8fafc", line: "curve", dashed: false },
+      theme: { bg: "#f8fafc", line: "curve", dashed: false, pattern: "dots", paletteId: "" },
       floating: [],
       relations: [],
+      boundaries: [],
       root: {
         id: "root-1",
         text: "",
@@ -574,10 +616,12 @@ class MiMindApp {
     const blank = this.createBlankData();
     if (!data || typeof data !== 'object') return blank;
     const out = Object.assign({}, blank, data);
-    out.theme = Object.assign({ bg: "#f8fafc", line: "curve", dashed: false }, data.theme || {});
-    if (['balanced', 'right', 'down'].indexOf(out.layout) === -1) out.layout = 'balanced';
+    out.theme = Object.assign({ bg: "#f8fafc", line: "curve", dashed: false, pattern: "dots", paletteId: "" }, data.theme || {});
+    if (['balanced', 'right', 'down', 'timeline', 'fishbone', 'matrix'].indexOf(out.layout) === -1) out.layout = 'balanced';
     if (!Array.isArray(out.floating)) out.floating = [];
     if (!Array.isArray(out.relations)) out.relations = [];
+    if (!Array.isArray(out.boundaries)) out.boundaries = [];
+    out.readOnly = !!data.readOnly;
     if (!out.root || typeof out.root !== 'object') out.root = blank.root;
     const seen = new Set();
     const norm = (node) => {
@@ -604,6 +648,10 @@ class MiMindApp {
     out.relations = out.relations
       .filter(r => r && ids.has(r.from) && ids.has(r.to) && r.from !== r.to)
       .map(r => ({ id: r.id || this.generateId(), from: r.from, to: r.to, label: r.label || '' }));
+    out.boundaries = out.boundaries
+      .filter(b => b && Array.isArray(b.nodeIds))
+      .map(b => ({ id: b.id || this.generateId(), label: b.label || '', nodeIds: b.nodeIds.filter(id => ids.has(id)) }))
+      .filter(b => b.nodeIds.length >= 2);
     out.title = out.title == null ? '' : String(out.title);
     return out;
   }
@@ -726,6 +774,25 @@ class MiMindApp {
         N('Hoje', '#F72585', [], { checklist: [{ text: 'Primeira tarefa', done: false }, { text: 'Segunda tarefa', done: false }] }),
         N('Esta semana', '#4361EE', [], { checklist: [{ text: 'Planejar a semana', done: false }] }),
         N('Depois', '#718096')
+      ];
+    }
+    else if (key === 'brainstorm') {
+      d.title = 'Brainstorm';
+      d.root.text = 'Brainstorm';
+      d.root.children = [
+        N('Ideias', '#8b5cf6', [N('Ideia 1'), N('Ideia 2'), N('Ideia 3')]),
+        N('Categorias', '#0ea5e9'),
+        N('Avaliação', '#f59e0b', [N('Prós'), N('Contras')])
+      ];
+    } else if (key === 'week') {
+      d.title = 'Minha Semana';
+      d.root.text = 'Minha Semana';
+      d.root.children = [
+        N('Segunda', '#4361EE', [], { checklist: [{ text: 'Planejar', done: false }] }),
+        N('Terça', '#3A0CA3'),
+        N('Quarta', '#7209B7'),
+        N('Quinta', '#F72585'),
+        N('Sexta', '#ec4899', [], { checklist: [{ text: 'Revisar a semana', done: false }] })
       ];
     }
     return this.normalizeData(d);
@@ -976,6 +1043,7 @@ class MiMindApp {
     if (node.done) deco.push('line-through');
     contentEl.style.textDecoration = deco.join(' ') || 'none';
     contentEl.style.textAlign = node.align || 'center';
+    if (node.fontFamily && FONT_FAMILIES[node.fontFamily]) contentEl.style.fontFamily = FONT_FAMILIES[node.fontFamily];
     row.appendChild(contentEl);
     wrap.appendChild(row);
 
@@ -986,7 +1054,16 @@ class MiMindApp {
     }
     if (node.due) badges.push({ cls: 'due', label: '📅 ' + this.formatDue(node.due) });
     if (node.notes) badges.push({ cls: 'notes', label: '✎ notas' });
-    if (node.link) badges.push({ cls: 'link', label: '🔗 link' });
+    if (node.link) {
+      let domain = 'link';
+      try { domain = new URL(/^https?:\/\//i.test(node.link) ? node.link : 'https://' + node.link).hostname.replace(/^www\./, '') || domain; } catch (e) {}
+      badges.push({ cls: 'link', label: '🔗 ' + domain });
+    }
+    (node.tags || []).slice(0, 3).forEach(t => badges.push({ cls: 'tag', label: '#' + t }));
+    if (node.tags && node.tags.length > 3) badges.push({ cls: 'tag', label: '+' + (node.tags.length - 3) });
+    if (node.progress) badges.push({ cls: 'progress', label: node.progress + '%' });
+    if (node.audio) badges.push({ cls: 'audio', label: '🎙 áudio' });
+    if (node.attachment) badges.push({ cls: 'attach', label: '📎 ' + (node.attachment.name || 'anexo') });
     if (node.checklist && node.checklist.length) {
       const done = node.checklist.filter(c => c.done).length;
       badges.push({ cls: 'check', label: '☑ ' + done + '/' + node.checklist.length });
@@ -1032,14 +1109,259 @@ class MiMindApp {
     return wrap;
   }
 
+  /* ===== Paletas, layouts extras, foco, filtros e limites ===== */
+  getLevelColors() {
+    const pid = this.data.theme && this.data.theme.paletteId;
+    const pal = MAP_PALETTES.find(p => p.id === pid);
+    return pal ? pal.colors : this.levelColors;
+  }
+  shadeColor(hex, percent) {
+    // percent: -100 (preto) .. 100 (branco)
+    let h = String(hex || '#4361EE').replace('#', '');
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const num = parseInt(h, 16);
+    if (isNaN(num)) return hex;
+    let r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
+    const t = percent < 0 ? 0 : 255;
+    const p = Math.abs(percent) / 100;
+    r = Math.round((t - r) * p + r);
+    g = Math.round((t - g) * p + g);
+    b = Math.round((t - b) * p + b);
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+  applyPalette(paletteId) {
+    const pal = MAP_PALETTES.find(p => p.id === paletteId);
+    if (!pal) return;
+    this.data.theme = this.data.theme || {};
+    this.data.theme.paletteId = pal.id;
+    this.data.theme.bg = pal.bg;
+    this.data.root.color = pal.root;
+    (this.data.root.children || []).forEach((child, branchIdx) => {
+      const base = pal.colors[branchIdx % pal.colors.length];
+      const paint = (node, depth) => {
+        node.color = this.shadeColor(base, Math.min(42, depth * 13));
+        (node.children || []).forEach(c => paint(c, depth + 1));
+      };
+      paint(child, 0);
+    });
+    (this.data.floating || []).forEach((f, i) => {
+      f.color = pal.colors[i % pal.colors.length];
+    });
+    this.saveState();
+    this.render();
+  }
+  placeSide(node, startY, direction, depth) {
+    let cur = startY;
+    (node.children || []).forEach(child => {
+      const h = this.subtreeHeight(child);
+      child._height = h;
+      child.x = node.x + direction * (depth === 0 ? 240 : 210);
+      child.y = cur + h / 2;
+      if (!child.collapsed) this.placeSide(child, cur, direction, depth + 1);
+      cur += h + 20;
+    });
+  }
+  layoutTimeline() {
+    const root = this.data.root;
+    const kids = root.children || [];
+    const widths = kids.map(c => Math.max(220, this.subtreeWidth(c)));
+    const total = widths.reduce((s, w) => s + w, 0) + 24 * Math.max(0, kids.length - 1);
+    let cur = -total / 2;
+    kids.forEach((child, i) => {
+      const w = widths[i];
+      child.x = cur + w / 2;
+      child.y = 190;
+      if (!child.collapsed) this.placeSide(child, 190 - this.subtreeHeight(child) / 2, 1, 0);
+      cur += w + 24;
+    });
+    root.x = kids.length ? kids[0].x - 300 : -300;
+    root.y = 0;
+  }
+  layoutFishbone() {
+    const root = this.data.root;
+    const kids = root.children || [];
+    const widths = kids.map(c => Math.max(220, this.subtreeWidth(c)));
+    const total = widths.reduce((s, w) => s + w, 0) + 24 * Math.max(0, kids.length - 1);
+    let cur = -total / 2;
+    kids.forEach((child, i) => {
+      const w = widths[i];
+      child.x = cur + w / 2;
+      child.y = (i % 2 === 0 ? -175 : 175);
+      if (!child.collapsed) this.placeSide(child, child.y - this.subtreeHeight(child) / 2, 1, 0);
+      cur += w + 24;
+    });
+    root.x = kids.length ? kids[kids.length - 1].x + 300 : 300;
+    root.y = 0;
+  }
+  layoutMatrix() {
+    const root = this.data.root;
+    root.x = 0; root.y = 0;
+    const slots = [[300, -190], [-300, -190], [-300, 200], [300, 200], [520, 0], [-520, 0], [0, -340], [0, 350]];
+    (root.children || []).forEach((child, i) => {
+      const s = slots[i % slots.length];
+      const ring = Math.floor(i / slots.length);
+      child.x = s[0] * (1 + ring * 0.4);
+      child.y = s[1] * (1 + ring * 0.4);
+      if (!child.collapsed) {
+        this.placeSide(child, child.y - this.subtreeHeight(child) / 2, child.x >= 0 ? 1 : -1, 0);
+      }
+    });
+  }
+  subtreeBounds(node) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const walk = (n) => {
+      minX = Math.min(minX, n.x - 100); maxX = Math.max(maxX, n.x + 100);
+      minY = Math.min(minY, n.y - 40); maxY = Math.max(maxY, n.y + 40);
+      if (!n.collapsed) (n.children || []).forEach(walk);
+    };
+    if (node) walk(node);
+    if (!isFinite(minX)) return { minX: 0, minY: 0, maxX: 200, maxY: 80, width: 200, height: 80 };
+    return { minX: minX, minY: minY, maxX: maxX, maxY: maxY, width: maxX - minX, height: maxY - minY };
+  }
+  computeFocusSet() {
+    if (!this.focusNodeId) return null;
+    const target = this.findNode(this.focusNodeId);
+    if (!target) return null;
+    const set = new Set();
+    const addSubtree = (n) => { set.add(n.id); (n.children || []).forEach(addSubtree); };
+    addSubtree(target);
+    const findPath = (node, path) => {
+      if (node.id === this.focusNodeId) {
+        path.forEach(id => set.add(id));
+        return true;
+      }
+      return (node.children || []).some(c => findPath(c, [...path, node.id]));
+    };
+    findPath(this.data.root, []);
+    (this.data.floating || []).forEach(f => findPath(f, []));
+    return set;
+  }
+  computeFilterSet() {
+    const f = this.filter || {};
+    const tag = (f.tag || '').trim().toLowerCase();
+    const openOnly = !!f.openOnly;
+    if (!tag && !openOnly) return null;
+    const set = new Set();
+    this.collectAllNodes(true).forEach(n => {
+      const tagOk = !tag || (n.tags || []).some(t => String(t).toLowerCase().indexOf(tag) !== -1);
+      const openOk = !openOnly || !n.done;
+      if (tagOk && openOk) set.add(n.id);
+    });
+    return set;
+  }
+  isReadOnly() {
+    return !!(this.data && this.data.readOnly);
+  }
+  drawBoundaries() {
+    (this.data.boundaries || []).forEach(b => {
+      const nodes = (b.nodeIds || []).map(id => this.findNode(id)).filter(Boolean);
+      if (nodes.length < 2) return;
+      const minX = Math.min(...nodes.map(n => n.x)) - 110;
+      const maxX = Math.max(...nodes.map(n => n.x)) + 110;
+      const minY = Math.min(...nodes.map(n => n.y)) - 55;
+      const maxY = Math.max(...nodes.map(n => n.y)) + 55;
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', minX);
+      rect.setAttribute('y', minY);
+      rect.setAttribute('width', maxX - minX);
+      rect.setAttribute('height', maxY - minY);
+      rect.setAttribute('rx', 18);
+      rect.setAttribute('class', 'boundary-rect' + (this.selectedBoundaryId === b.id ? ' selected' : ''));
+      rect.dataset.id = b.id;
+      rect.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.selectedBoundaryId = b.id;
+        this.selectedNodeId = null;
+        this.selectedIds = new Set();
+        this.selectedRelationId = null;
+        this.render();
+      });
+      this.connectionsGroup.appendChild(rect);
+      if (b.label) {
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', (minX + maxX) / 2);
+        text.setAttribute('y', minY - 8);
+        text.setAttribute('class', 'boundary-label');
+        text.textContent = b.label;
+        this.connectionsGroup.appendChild(text);
+      }
+    });
+  }
+  createBoundary() {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
+    let ids = (this.selectedIds && this.selectedIds.size >= 2) ? [...this.selectedIds] : null;
+    if (!ids) {
+      const node = this.primaryNode();
+      const parent = node ? this.findParent(node.id) : null;
+      if (parent) ids = parent.children.map(c => c.id);
+    }
+    if (!ids || ids.length < 2) {
+      this.setPropsHint('Selecione pelo menos 2 nós para delimitar o grupo.');
+      return;
+    }
+    const label = window.prompt('Título do grupo (opcional):', 'Grupo');
+    if (label === null) return;
+    const b = { id: this.generateId(), label: label.trim(), nodeIds: ids };
+    this.data.boundaries = this.data.boundaries || [];
+    this.data.boundaries.push(b);
+    this.selectedBoundaryId = b.id;
+    this.selectSingle(null);
+    this.saveState();
+    this.render();
+  }
+  createSummary() {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
+    const node = this.primaryNode();
+    if (!node) return;
+    const parent = this.findParent(node.id);
+    const groupIds = (this.selectedIds && this.selectedIds.size >= 2)
+      ? [...this.selectedIds]
+      : (parent ? parent.children.map(c => c.id) : [node.id]);
+    const label = window.prompt('Texto do resumo:', 'Resumo');
+    if (label === null || !label.trim()) return;
+    const nodes = groupIds.map(id => this.findNode(id)).filter(Boolean);
+    if (!nodes.length) return;
+    const minX = Math.min(...nodes.map(n => n.x));
+    const maxX = Math.max(...nodes.map(n => n.x));
+    const maxY = Math.max(...nodes.map(n => n.y));
+    const summary = this.makeTemplateNode(label.trim(), '#f59e0b', 'pill', []);
+    summary.x = (minX + maxX) / 2;
+    summary.y = maxY + 150;
+    this.data.floating = this.data.floating || [];
+    this.data.floating.push(summary);
+    this.data.relations = this.data.relations || [];
+    groupIds.forEach(id => {
+      if (id !== summary.id) {
+        this.data.relations.push({ id: this.generateId(), from: summary.id, to: id, label: '' });
+      }
+    });
+    this.selectSingle(summary.id);
+    this.saveState();
+    this.render();
+    this.setPropsHint('Resumo criado e ligado ao grupo.');
+  }
+
   applyTheme() {
     if (!this.container) return;
     const t = this.data.theme || {};
     const bg = t.bg || '#f8fafc';
-    const dark = ['#0f172a', '#1e293b', '#111827'].indexOf(bg) !== -1;
+    const dark = ['#0f172a', '#1e293b', '#111827'].indexOf(bg) !== -1 || (bg === '#101827');
+    document.body.classList.toggle('map-dark', dark);
     this.container.style.backgroundColor = bg;
-    this.container.style.backgroundImage = 'radial-gradient(circle, ' + (dark ? 'rgba(148,163,184,0.35)' : 'rgba(100,116,139,0.35)') + ' 1px, transparent 1px)';
-    this.container.style.backgroundSize = '24px 24px';
+    const dot = dark ? 'rgba(148,163,184,0.35)' : 'rgba(100,116,139,0.35)';
+    const pattern = t.pattern || 'dots';
+    if (pattern === 'grid') {
+      this.container.style.backgroundImage = 'linear-gradient(' + dot + ' 1px, transparent 1px), linear-gradient(90deg, ' + dot + ' 1px, transparent 1px)';
+      this.container.style.backgroundSize = '28px 28px';
+    } else if (pattern === 'lines') {
+      this.container.style.backgroundImage = 'repeating-linear-gradient(0deg, ' + dot + ' 0 1px, transparent 1px 28px)';
+      this.container.style.backgroundSize = 'auto';
+    } else if (pattern === 'none') {
+      this.container.style.backgroundImage = 'none';
+    } else {
+      this.container.style.backgroundImage = 'radial-gradient(circle, ' + dot + ' 1px, transparent 1px)';
+      this.container.style.backgroundSize = '24px 24px';
+    }
   }
   setPropsHint(msg) {
     const h = document.getElementById('propsHint');
@@ -1089,6 +1411,7 @@ class MiMindApp {
     return copy;
   }
   duplicateNode(id = this.selectedNodeId) {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
     const node = this.findNode(id);
     if (!node || id === this.data.root.id) return;
     const copy = this.cloneSubtree(node);
@@ -1113,6 +1436,7 @@ class MiMindApp {
     this.setPropsHint('Nó copiado. Use Colar para colar como filho do nó selecionado.');
   }
   pasteNode(parentId = this.selectedNodeId) {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
     if (!this.clipboardNode) { this.setPropsHint('Nada copiado ainda.'); return; }
     const parent = this.findNode(parentId) || this.data.root;
     const copy = this.cloneSubtree(this.clipboardNode);
@@ -1124,6 +1448,7 @@ class MiMindApp {
     this.render();
   }
   moveNodeOrder(id, dir) {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
     let arr = null;
     const parent = this.findParent(id);
     if (parent) arr = parent.children;
@@ -1143,6 +1468,7 @@ class MiMindApp {
     this.render();
   }
   toggleCollapse(id = this.selectedNodeId) {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
     const node = this.findNode(id);
     if (!node || !node.children || !node.children.length) return;
     node.collapsed = !node.collapsed;
@@ -1151,6 +1477,7 @@ class MiMindApp {
     this.render();
   }
   setFloating(id = this.selectedNodeId) {
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
     const node = this.findNode(id);
     if (!node || id === this.data.root.id) return;
     const fi = (this.data.floating || []).findIndex(f => f.id === id);
@@ -1186,6 +1513,7 @@ class MiMindApp {
         if (fi >= 0) { this.data.floating.splice(fi, 1); lastParent = this.data.root; }
       }
       this.data.relations = (this.data.relations || []).filter(r => r.from !== id && r.to !== id);
+      this.data.boundaries = (this.data.boundaries || []).map(b => ({ id: b.id, label: b.label, nodeIds: (b.nodeIds || []).filter(nid => nid !== id) })).filter(b => b.nodeIds.length >= 2);
       changed = true;
     });
     if (!changed) return;
@@ -1193,6 +1521,7 @@ class MiMindApp {
     this.saveState();
     this.recalculatePositions();
     this.render();
+    this.showAppToast('Nó excluído.', 'Desfazer', () => this.undo());
   }
   isDescendant(ancestorId, nodeId) {
     const anc = this.findNode(ancestorId);
@@ -1337,27 +1666,38 @@ class MiMindApp {
     if (info) info.textContent = (this.searchIndex + 1) + ' de ' + matches.length + ' — "' + (node.text || '') + '"';
   }
   startPresentation() {
-    const steps = [];
-    const walk = (n) => {
-      steps.push(n);
-      if (!n.collapsed) (n.children || []).forEach(walk);
+    const slides = [];
+    slides.push({ node: this.data.root, bounds: this.subtreeBounds(this.data.root) });
+    const visitBranch = (node) => {
+      slides.push({ node: node, bounds: this.subtreeBounds(node) });
+      if (!node.collapsed) (node.children || []).forEach(visitBranch);
     };
-    walk(this.data.root);
-    (this.data.floating || []).forEach(walk);
-    if (!steps.length) return;
-    this.presentSteps = steps;
+    (this.data.root.children || []).forEach(visitBranch);
+    (this.data.floating || []).forEach(f => slides.push({ node: f, bounds: this.subtreeBounds(f) }));
+    if (!slides.length) return;
+    this.presentSteps = slides;
     this.presentIndex = 0;
     document.body.classList.add('presenting');
     const bar = document.getElementById('presentBar');
     if (bar) bar.classList.remove('hidden');
+    if (navigator.wakeLock) {
+      navigator.wakeLock.request('screen').then(lock => { this._wakeLock = lock; }).catch(() => {});
+    }
     this.showPresentStep();
   }
   showPresentStep() {
-    const node = this.presentSteps[this.presentIndex];
-    if (!node) return;
+    const slide = this.presentSteps[this.presentIndex];
+    if (!slide) return;
+    const node = slide.node;
     this.selectSingle(node.id);
     this.render();
-    this.centerOnNode(node, 1.05);
+    const rect = this.container.getBoundingClientRect();
+    const b = slide.bounds || this.subtreeBounds(node);
+    const z = Math.min(1.6, Math.max(0.3, Math.min((rect.width - 60) / Math.max(10, b.width), (rect.height - 110) / Math.max(10, b.height))));
+    this.zoom = z;
+    this.panX = rect.width / 2 - (b.minX + b.width / 2) * z;
+    this.panY = rect.height / 2 - (b.minY + b.height / 2) * z;
+    this.updateTransform();
     const info = document.getElementById('presentInfo');
     if (info) info.textContent = (this.presentIndex + 1) + '/' + this.presentSteps.length + ' — ' + (node.text || '(sem título)');
   }
@@ -1368,6 +1708,10 @@ class MiMindApp {
     this.showPresentStep();
   }
   exitPresentation() {
+    if (this._wakeLock) {
+      try { this._wakeLock.release(); } catch (e) {}
+      this._wakeLock = null;
+    }
     document.body.classList.remove('presenting');
     const bar = document.getElementById('presentBar');
     if (bar) bar.classList.add('hidden');
@@ -1390,6 +1734,449 @@ class MiMindApp {
     if (pm) pm.classList.toggle('active', tab === 'map');
     this.updatePropsPanel();
   }
+  /* ===== Toast com ação, vibração, foco, esboço, versões e modelos ===== */
+  vibrate(ms) {
+    try {
+      if (localStorage.getItem('synapse:haptics') === '0') return;
+      if (navigator.vibrate) navigator.vibrate(ms || 8);
+    } catch (e) {}
+  }
+  showAppToast(msg, actionLabel, fn) {
+    const toast = document.getElementById('appToast');
+    const msgEl = document.getElementById('appToastMsg');
+    const btn = document.getElementById('appToastAction');
+    if (!toast || !msgEl) return;
+    msgEl.textContent = msg;
+    if (btn) {
+      btn.style.display = fn ? '' : 'none';
+      btn.textContent = actionLabel || 'Desfazer';
+      btn.onclick = () => {
+        toast.classList.add('hidden');
+        if (fn) fn();
+      };
+    }
+    toast.classList.remove('hidden');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => toast.classList.add('hidden'), 5000);
+  }
+  toggleFocusNode() {
+    const node = this.primaryNode();
+    if (!node) return;
+    this.focusNodeId = (this.focusNodeId === node.id) ? null : node.id;
+    this.render();
+  }
+  toggleOutline(force) {
+    const panel = document.getElementById('outlinePanel');
+    const btn = document.getElementById('btnOutline');
+    const open = force !== undefined ? force : !this.outlineOpen;
+    this.outlineOpen = open;
+    if (panel) panel.classList.toggle('hidden', !open);
+    if (btn) btn.classList.toggle('active', open);
+    if (open) this.renderOutline();
+    else this.render();
+  }
+  renderOutline() {
+    const list = document.getElementById('outlineList');
+    if (!list) return;
+    list.innerHTML = '';
+    const buildRows = (node, depth, container) => {
+      const row = document.createElement('div');
+      row.className = 'outline-row';
+      row.style.paddingLeft = (depth * 22) + 'px';
+      if (node.children && node.children.length) {
+        const tg = document.createElement('button');
+        tg.type = 'button';
+        tg.className = 'outline-toggle';
+        tg.textContent = node.collapsed ? '+' : '−';
+        tg.title = node.collapsed ? 'Expandir' : 'Recolher';
+        tg.addEventListener('click', () => {
+          node.collapsed = !node.collapsed;
+          this.saveState();
+          this.recalculatePositions();
+          this.render();
+        });
+        row.appendChild(tg);
+      } else {
+        const sp = document.createElement('span');
+        sp.style.width = '24px';
+        sp.style.flex = 'none';
+        row.appendChild(sp);
+      }
+      const dot = document.createElement('span');
+      dot.className = 'outline-dot';
+      dot.style.background = node.color || '#4361EE';
+      row.appendChild(dot);
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'outline-input';
+      input.value = node.text || '';
+      input.placeholder = depth === 0 ? 'Ideia principal' : 'Nó';
+      input.setAttribute('data-node-id', node.id);
+      row.appendChild(input);
+      const mkBtn = (act, icon, title) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mini-btn' + (act === 'delete' ? ' danger' : '');
+        b.setAttribute('data-oact', act);
+        b.setAttribute('data-node-id', node.id);
+        b.title = title;
+        b.innerHTML = '<i class="fa-solid ' + icon + '"></i>';
+        row.appendChild(b);
+        return b;
+      };
+      mkBtn('child', 'fa-code-branch', 'Adicionar filho');
+      mkBtn('sibling', 'fa-plus', 'Adicionar irmão');
+      mkBtn('delete', 'fa-trash-can', 'Excluir nó');
+      container.appendChild(row);
+      if (!node.collapsed) (node.children || []).forEach(c => buildRows(c, depth + 1, container));
+    };
+    buildRows(this.data.root, 0, list);
+    if ((this.data.floating || []).length) {
+      const h = document.createElement('div');
+      h.className = 'outline-section';
+      h.textContent = 'Flutuantes';
+      list.appendChild(h);
+      this.data.floating.forEach(f => buildRows(f, 0, list));
+    }
+  }
+  saveVersionSnapshot() {
+    const entry = this.maps.find(m => m.id === this.activeMapId);
+    if (!entry) return;
+    entry.versions = entry.versions || [];
+    entry.versions.unshift({
+      ts: Date.now(),
+      label: new Date().toLocaleString('pt-BR'),
+      data: JSON.parse(JSON.stringify(this.data))
+    });
+    entry.versions = entry.versions.slice(0, 10);
+    this.persistMaps();
+    this.syncVersionList();
+    this.setPropsHint('Versão salva. Restaure quando precisar, na aba Mapa.');
+  }
+  syncVersionList() {
+    const sel = document.getElementById('ppVersionSelect');
+    if (!sel || document.activeElement === sel) return;
+    const entry = this.maps.find(m => m.id === this.activeMapId);
+    const versions = (entry && entry.versions) || [];
+    sel.innerHTML = '';
+    if (!versions.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = 'Nenhuma versão salva';
+      sel.appendChild(o);
+      return;
+    }
+    versions.forEach((v, i) => {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = v.label || new Date(v.ts).toLocaleString('pt-BR');
+      sel.appendChild(o);
+    });
+  }
+  restoreVersion() {
+    const sel = document.getElementById('ppVersionSelect');
+    const entry = this.maps.find(m => m.id === this.activeMapId);
+    if (!sel || !entry || !entry.versions) return;
+    const idx = parseInt(sel.value, 10);
+    const v = entry.versions[idx];
+    if (!v) { this.setPropsHint('Salve uma versão antes de restaurar.'); return; }
+    if (!window.confirm('Restaurar esta versão? Salve a atual antes se quiser voltar depois.')) return;
+    this.saveVersionSnapshot();
+    this.resetSessionForData(v.data);
+    this.setPropsHint('Versão restaurada.');
+  }
+  loadCustomTemplates() {
+    try { return JSON.parse(localStorage.getItem('synapse:custom-templates') || '[]'); }
+    catch (e) { return []; }
+  }
+  saveCurrentAsTemplate() {
+    const name = window.prompt('Nome do seu modelo:', 'Meu modelo');
+    if (name === null || !name.trim()) return;
+    const list = this.loadCustomTemplates();
+    list.unshift({
+      id: 'tpl-' + Date.now().toString(36),
+      name: name.trim(),
+      data: JSON.parse(JSON.stringify(this.data))
+    });
+    try { localStorage.setItem('synapse:custom-templates', JSON.stringify(list.slice(0, 20))); } catch (e) {}
+    this.renderCustomTemplates();
+    this.setPropsHint('Modelo "' + name.trim() + '" salvo.');
+  }
+  renderCustomTemplates() {
+    const box = document.getElementById('customTemplates');
+    if (!box) return;
+    box.innerHTML = '';
+    this.loadCustomTemplates().forEach(tpl => {
+      const wrap = document.createElement('div');
+      wrap.className = 'pp-check-add';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pp-btn';
+      b.style.flex = '1';
+      b.textContent = tpl.name;
+      b.setAttribute('data-custom-id', tpl.id);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'mini-btn danger';
+      del.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+      del.title = 'Excluir modelo';
+      del.setAttribute('data-custom-del', tpl.id);
+      wrap.appendChild(b);
+      wrap.appendChild(del);
+      box.appendChild(wrap);
+    });
+  }
+  replaceAllInMap() {
+    const searchEl = document.getElementById('ppSearch');
+    const replEl = document.getElementById('ppReplace');
+    const info = document.getElementById('ppSearchInfo');
+    const q = (searchEl ? searchEl.value : '').trim();
+    const repl = replEl ? replEl.value : '';
+    if (!q) { if (info) info.textContent = 'Digite o texto na busca para substituir.'; return; }
+    if (this.isReadOnly()) { this.setPropsHint('Mapa somente leitura.'); return; }
+    const escReg = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let count = 0;
+    this.collectAllNodes(true).forEach(n => {
+      if (!n.text) return;
+      const re = new RegExp(escReg, 'gi');
+      const matches = n.text.match(re);
+      if (matches) {
+        count += matches.length;
+        re.lastIndex = 0;
+        n.text = n.text.replace(re, repl);
+      }
+    });
+    if (count) {
+      this.saveState();
+      this.recalculatePositions();
+      this.render();
+    }
+    if (info) info.textContent = count ? ('Substituições feitas: ' + count) : ('Nenhuma ocorrência de "' + q + '".');
+  }
+  sharePNG() {
+    const canvas = this.buildPNGCanvas();
+    if (!canvas) return;
+    const finish = () => { if (this.exportModal) this.exportModal.classList.add('hidden'); };
+    const downloadFallback = (blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = this.mapFileBase() + '.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 800);
+    };
+    if (canvas.toBlob) {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const file = new File([blob], this.mapFileBase() + '.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: this.mapFileBase() }); }
+          catch (e) { /* usuário cancelou */ }
+        } else {
+          downloadFallback(blob);
+        }
+        finish();
+      }, 'image/png');
+    } else {
+      downloadFallback(canvas);
+      finish();
+    }
+  }
+  checkDrawHandoff() {
+    let h = null;
+    try { h = JSON.parse(localStorage.getItem('synapse:handoff:image') || 'null'); } catch (e) {}
+    if (!h || !h.dataUrl || !h.nodeId) return;
+    try { localStorage.removeItem('synapse:handoff:image'); } catch (e) {}
+    if (h.mapId && h.mapId !== this.activeMapId) {
+      const entry = this.maps.find(m => m.id === h.mapId);
+      if (entry) {
+        this.activeMapId = entry.id;
+        this.data = this.normalizeData(JSON.parse(JSON.stringify(entry.data)));
+        this.history = [];
+        this.historyIndex = -1;
+      }
+    }
+    const node = this.findNode(h.nodeId);
+    if (!node) return;
+    node.image = h.dataUrl;
+    this.selectSingle(node.id);
+    this.saveState();
+    this.recalculatePositions();
+    this.render();
+    this.setPropsHint('Desenho inserido no nó.');
+  }
+
+  /* ===== IA (Google AI Studio / Gemini) — chave fica só neste aparelho ===== */
+  loadAISettings() {
+    try { return JSON.parse(localStorage.getItem('synapse:ai-settings') || '{}'); }
+    catch (e) { return {}; }
+  }
+  saveAISettings(s) {
+    try { localStorage.setItem('synapse:ai-settings', JSON.stringify(s || {})); } catch (e) {}
+  }
+  syncAISettingsFromInputs() {
+    const keyEl = document.getElementById('aiApiKeyInput');
+    const modelEl = document.getElementById('aiModelSel');
+    const s = {
+      apiKey: keyEl ? keyEl.value.trim() : '',
+      model: modelEl ? modelEl.value : 'gemini-2.5-flash'
+    };
+    this.saveAISettings(s);
+    return s;
+  }
+  openAIModal(presetAction) {
+    const s = this.loadAISettings();
+    const keyEl = document.getElementById('aiApiKeyInput');
+    const modelEl = document.getElementById('aiModelSel');
+    const actionEl = document.getElementById('aiActionSel');
+    if (keyEl) keyEl.value = s.apiKey || '';
+    if (modelEl) modelEl.value = s.model || 'gemini-2.5-flash';
+    if (presetAction && actionEl) actionEl.value = presetAction;
+    const modal = document.getElementById('aiModal');
+    if (modal) modal.classList.remove('hidden');
+  }
+  closeAIModal() {
+    const modal = document.getElementById('aiModal');
+    if (modal) modal.classList.add('hidden');
+  }
+  async callGemini(userPrompt, systemInstruction) {
+    const s = this.loadAISettings();
+    const key = (s.apiKey || '').trim();
+    if (!key) throw new Error('Adicione sua chave da API do Google AI Studio acima (botão Salvar chave).');
+    const model = s.model || 'gemini-2.5-flash';
+    const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: { temperature: 0.7, responseMimeType: 'application/json' }
+      })
+    });
+    let data = null;
+    try { data = await resp.json(); } catch (e) {}
+    if (!resp.ok) {
+      const msg = (data && data.error && data.error.message) || ('HTTP ' + resp.status);
+      throw new Error('O Google recusou: ' + msg);
+    }
+    const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+    const text = parts.map(p => p.text || '').join('');
+    if (!text) throw new Error('A IA respondeu vazia. Tente de novo.');
+    return text;
+  }
+  parseAIJSON(text) {
+    let t = String(text || '').trim().replace(/```(json)?/gi, '').trim();
+    const start = t.search(/[\[{]/);
+    const end = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+    if (start >= 0 && end > start) t = t.slice(start, end + 1);
+    return JSON.parse(t);
+  }
+  aiTreeToNode(obj, depth) {
+    const text = String((obj && (obj.text || obj.title || obj.label)) || 'Nó').slice(0, 200);
+    const colors = this.getLevelColors();
+    const node = this.makeTemplateNode(text, colors[Math.min(depth, colors.length - 1) % colors.length], 'rounded', []);
+    const kids = Array.isArray(obj && obj.children) ? obj.children : [];
+    if (depth < 5) kids.slice(0, 12).forEach(c => node.children.push(this.aiTreeToNode(c, depth + 1)));
+    return node;
+  }
+  branchOutlineText(node) {
+    const lines = [];
+    const walk = (n, d) => {
+      lines.push('  '.repeat(d) + '- ' + (n.text || ''));
+      (n.children || []).forEach(c => walk(c, d + 1));
+    };
+    walk(node, 0);
+    return lines.join('\n');
+  }
+  async testAIConnection() {
+    const status = document.getElementById('aiStatus');
+    const setStatus = (m) => { if (status) status.textContent = m; };
+    this.syncAISettingsFromInputs();
+    setStatus('Testando conexão com o Google AI Studio...');
+    try {
+      const raw = await this.callGemini('Responda apenas {"ok":true}', 'Responda somente com JSON válido.');
+      this.parseAIJSON(raw);
+      setStatus('Conexão funcionando. Sua chave está ativa.');
+    } catch (err) {
+      setStatus('Não funcionou: ' + (err.message || err));
+    }
+  }
+  async generateWithAI() {
+    const status = document.getElementById('aiStatus');
+    const btn = document.getElementById('btnAIGenerate');
+    const actionEl = document.getElementById('aiActionSel');
+    const promptEl = document.getElementById('aiPromptInput');
+    const setStatus = (m) => { if (status) status.textContent = m; };
+    const action = actionEl ? actionEl.value : 'create';
+    const prompt = promptEl ? promptEl.value.trim() : '';
+    this.syncAISettingsFromInputs();
+    let system = '';
+    let user = '';
+    const node = this.primaryNode();
+    if (action === 'create') {
+      if (!prompt) { setStatus('Descreva o tema ou cole um texto para criar o mapa.'); return; }
+      system = 'Você organiza ideias em mapas mentais. Responda SOMENTE JSON válido, sem markdown e sem explicações, no formato {"title":"...","root":{"text":"...","children":[{"text":"...","children":[...]}]}}. No máximo 4 níveis, títulos curtos e em português.';
+      user = 'Tema/texto:\n' + prompt;
+    } else if (action === 'expand') {
+      if (!node) { setStatus('Selecione um nó primeiro (ele receberá os novos filhos).'); return; }
+      system = 'Você ajuda a expandir mapas mentais. Responda SOMENTE JSON válido, sem markdown, no formato {"children":[{"text":"...","children":[...]}]}. Gere de 4 a 8 filhos diretos úteis para o nó, cada um com até 4 sub-itens, textos curtos em português.';
+      user = 'Nó atual: ' + (node.text || '') + '\n\nMapa atual (esboço):\n' + this.buildMarkdown().slice(0, 4000) + (prompt ? '\n\nInstrução do usuário: ' + prompt : '');
+    } else {
+      if (!node) { setStatus('Selecione o nó cujo ramo você quer resumir.'); return; }
+      system = 'Você resume ramos de mapas mentais. Responda SOMENTE JSON válido, sem markdown, no formato {"summary":"..."} com um resumo de 2 a 4 frases em português.';
+      user = 'Resuma este ramo:\n' + this.branchOutlineText(node).slice(0, 6000) + (prompt ? '\n\nFoco do resumo: ' + prompt : '');
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Gerando...'; }
+    setStatus('Enviando ao Google AI Studio...');
+    try {
+      const raw = await this.callGemini(user, system);
+      const json = this.parseAIJSON(raw);
+      if (action === 'create') {
+        const data = this.createBlankData();
+        const rootObj = json.root || { text: json.title || prompt.slice(0, 60), children: json.children || [] };
+        data.root = this.aiTreeToNode(rootObj, 0);
+        data.root.shape = 'pill';
+        data.root.color = '#6366f1';
+        data.title = String(json.title || data.root.text || 'Mapa de IA').slice(0, 80);
+        const normalized = this.normalizeData(data);
+        this.persistMaps();
+        const entry = {
+          id: 'map-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          folder: 'Geral',
+          updatedAt: Date.now(),
+          data: JSON.parse(JSON.stringify(normalized))
+        };
+        this.maps.unshift(entry);
+        this.activeMapId = entry.id;
+        this.resetSessionForData(entry.data);
+        setStatus('Mapa criado com IA.');
+      } else if (action === 'expand') {
+        const kids = Array.isArray(json.children) ? json.children : (Array.isArray(json) ? json : []);
+        if (!kids.length) throw new Error('A IA não devolveu ideias desta vez.');
+        const level = Math.max(0, this.getNodeLevel(node)) + 1;
+        const before = node.children.length;
+        kids.slice(0, 10).forEach(c => node.children.push(this.aiTreeToNode(c, level)));
+        node.collapsed = false;
+        this.saveState();
+        this.recalculatePositions();
+        this.render();
+        setStatus('IA adicionou ' + (node.children.length - before) + ' nós ao ramo.');
+      } else {
+        const summary = String(json.summary || '').trim();
+        if (!summary) throw new Error('A IA não devolveu um resumo desta vez.');
+        node.notes = summary;
+        this.saveState();
+        this.render();
+        setStatus('Resumo salvo nas notas do nó.');
+      }
+      setTimeout(() => this.closeAIModal(), 900);
+    } catch (err) {
+      setStatus('Não consegui gerar: ' + (err.message || err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Gerar com IA'; }
+    }
+  }
+
   updatePropsPanel() {
     const panel = document.getElementById('propsPanel');
     if (!panel) return;
@@ -1398,6 +2185,7 @@ class MiMindApp {
     const body = document.getElementById('propsBody');
     if (empty) empty.style.display = node ? 'none' : '';
     if (body) body.style.display = node ? '' : 'none';
+    if (body) body.classList.toggle('is-readonly', !!this.data.readOnly);
 
     const relBox = document.getElementById('relationBox');
     const rel = (this.data.relations || []).find(r => r.id === this.selectedRelationId) || null;
@@ -1420,6 +2208,32 @@ class MiMindApp {
     if (lineSel && document.activeElement !== lineSel) lineSel.value = (this.data.theme && this.data.theme.line) || 'curve';
     const dashed = document.getElementById('ppDashed');
     if (dashed) dashed.checked = !!(this.data.theme && this.data.theme.dashed);
+    const boundaryBox = document.getElementById('boundaryBox');
+    const boundary = (this.data.boundaries || []).find(b => b.id === this.selectedBoundaryId) || null;
+    if (boundaryBox) {
+      boundaryBox.classList.toggle('hidden', !boundary);
+      if (boundary) {
+        const bi = document.getElementById('ppBoundaryLabel');
+        if (bi && document.activeElement !== bi) bi.value = boundary.label || '';
+      }
+    }
+    const palSel = document.getElementById('ppPalette');
+    if (palSel && document.activeElement !== palSel) palSel.value = (this.data.theme && this.data.theme.paletteId) || '';
+    const patSel = document.getElementById('ppPattern');
+    if (patSel && document.activeElement !== patSel) patSel.value = (this.data.theme && this.data.theme.pattern) || 'dots';
+    const fTag = document.getElementById('ppFilterTag');
+    if (fTag && document.activeElement !== fTag) fTag.value = (this.filter && this.filter.tag) || '';
+    const fOpen = document.getElementById('ppFilterOpen');
+    if (fOpen) fOpen.checked = !!(this.filter && this.filter.openOnly);
+    const roEl = document.getElementById('ppReadOnly');
+    if (roEl) roEl.checked = !!this.data.readOnly;
+    const vibEl = document.getElementById('ppVibrate');
+    if (vibEl) {
+      let vibOn = true;
+      try { vibOn = localStorage.getItem('synapse:haptics') !== '0'; } catch (e) {}
+      vibEl.checked = vibOn;
+    }
+    this.syncVersionList();
 
     if (!node) return;
     const setVal = (id, v) => {
@@ -1474,6 +2288,43 @@ class MiMindApp {
       colBtn.disabled = !hasKids;
       colBtn.innerHTML = '<i class="fa-solid fa-folder-tree"></i> ' + (node.collapsed ? 'Expandir ramos' : 'Recolher ramos');
     }
+
+    setVal('ppAlign', node.align || 'center');
+    setVal('ppFontFamily', node.fontFamily || 'sans');
+    setVal('ppIconInput', node.icon || '');
+    setVal('ppTags', (node.tags || []).join(', '));
+    const prog = document.getElementById('ppProgress');
+    if (prog && document.activeElement !== prog) prog.value = node.progress || 0;
+    const progOut = document.getElementById('ppProgressOut');
+    if (progOut) progOut.textContent = (node.progress || 0) + '%';
+    const audioBtn = document.getElementById('ppAudioBtn');
+    if (audioBtn && !this._recording) audioBtn.innerHTML = '<i class="fa-solid fa-microphone"></i> Gravar';
+    const audioPlayer = document.getElementById('ppAudioPlayer');
+    if (audioPlayer) {
+      if (node.audio) {
+        if (audioPlayer.getAttribute('src') !== node.audio) audioPlayer.src = node.audio;
+        audioPlayer.classList.remove('hidden');
+      } else {
+        audioPlayer.classList.add('hidden');
+        audioPlayer.removeAttribute('src');
+      }
+    }
+    const audioRem = document.getElementById('ppAudioRemove');
+    if (audioRem) audioRem.classList.toggle('hidden', !node.audio);
+    const attachName = document.getElementById('ppAttachName');
+    if (attachName) attachName.textContent = node.attachment ? ('📎 ' + (node.attachment.name || 'anexo')) : '';
+    const attachOpen = document.getElementById('ppAttachOpen');
+    if (attachOpen) {
+      if (node.attachment) {
+        attachOpen.href = node.attachment.data;
+        attachOpen.download = node.attachment.name || 'anexo';
+        attachOpen.classList.remove('hidden');
+      } else {
+        attachOpen.classList.add('hidden');
+      }
+    }
+    const attachRem = document.getElementById('ppAttachRemove');
+    if (attachRem) attachRem.classList.toggle('hidden', !node.attachment);
 
     const cl = document.getElementById('ppCheckList');
     if (cl && !cl.contains(document.activeElement)) {
@@ -1586,12 +2437,14 @@ class MiMindApp {
           this.render();
           return;
         }
-        if (!this.selectedIds.has(id)) this.selectSingle(id);
-        else this.selectedNodeId = id;
+        if (!this.selectedIds.has(id)) {
+          this.selectSingle(id);
+          this.vibrate(6);
+        } else this.selectedNodeId = id;
         this.render();
 
         // Inicia arrastar nó (soltar em cima de outro nó reanexa como filho)
-        this.draggingNode = this.findNode(id);
+        this.draggingNode = this.isReadOnly() ? null : this.findNode(id);
         if (this.draggingNode) {
           this.dragStartPos = { x: e.clientX, y: e.clientY };
           this.dragOffset = { x: this.draggingNode.x, y: this.draggingNode.y };
@@ -1701,6 +2554,7 @@ class MiMindApp {
       const action = btn.getAttribute('data-action');
       const node = this.primaryNode();
       if (!node && action !== 'paste') return;
+      this.vibrate(8);
       switch (action) {
         case 'edit': this.startEditing(node.id); break;
         case 'child': this.addChildNode(node.id); break;
@@ -1760,6 +2614,17 @@ class MiMindApp {
         case 'collapse': this.toggleCollapse(node.id); break;
         case 'up': this.moveNodeOrder(node.id, -1); break;
         case 'down': this.moveNodeOrder(node.id, 1); break;
+        case 'focus': this.toggleFocusNode(); break;
+        case 'boundary': this.createBoundary(); break;
+        case 'summary': this.createSummary(); break;
+        case 'draw': {
+          try {
+            sessionStorage.setItem('synapse:draw-return', JSON.stringify({ nodeId: node.id, mapId: this.activeMapId, ts: Date.now() }));
+          } catch (e) {}
+          location.href = 'traco-livre/index.html?return=mindmap&node=' + encodeURIComponent(node.id);
+          break;
+        }
+        case 'ai': this.openAIModal('expand'); break;
         case 'fit': this.fitView(); break;
       }
     });
@@ -2124,7 +2989,291 @@ class MiMindApp {
       if (document.visibilityState === 'hidden') this.persistMaps();
     });
 
-    // Exportação
+    /* ===== Rodada completa: alinhamento, fonte, etiquetas, áudio, anexo, mapa ===== */
+    onEl('ppAlign', 'change', (e) => { targets().forEach(n => { n.align = e.target.value; }); this.saveState(); this.render(); });
+    onEl('ppFontFamily', 'change', (e) => { targets().forEach(n => { n.fontFamily = e.target.value; }); this.saveState(); this.render(); });
+    onEl('ppIconInput', 'change', (e) => {
+      const node = this.primaryNode();
+      if (!node) return;
+      node.icon = e.target.value.trim().slice(0, 4);
+      this.saveState();
+      this.render();
+    });
+    onEl('ppTags', 'change', (e) => {
+      const node = this.primaryNode();
+      if (!node) return;
+      node.tags = e.target.value.split(',').map(t => t.trim()).filter(Boolean).slice(0, 12);
+      this.saveState();
+      this.render();
+    });
+    onEl('ppProgress', 'input', (e) => {
+      const v = parseInt(e.target.value, 10);
+      targets().forEach(n => { n.progress = v; });
+      const out = document.getElementById('ppProgressOut');
+      if (out) out.textContent = v + '%';
+      this.render();
+    });
+    onEl('ppProgress', 'change', () => this.saveState());
+    onEl('ppBoundaryLabel', 'change', (e) => {
+      const b = (this.data.boundaries || []).find(x => x.id === this.selectedBoundaryId);
+      if (!b) return;
+      b.label = e.target.value.trim();
+      this.saveState();
+      this.render();
+    });
+    onEl('ppBoundaryDelete', 'click', () => {
+      this.data.boundaries = (this.data.boundaries || []).filter(b => b.id !== this.selectedBoundaryId);
+      this.selectedBoundaryId = null;
+      this.saveState();
+      this.render();
+    });
+    onEl('ppPalette', 'change', (e) => {
+      if (!e.target.value) {
+        this.data.theme = this.data.theme || {};
+        this.data.theme.paletteId = '';
+        this.saveState();
+        this.render();
+        return;
+      }
+      this.applyPalette(e.target.value);
+    });
+    onEl('ppPattern', 'change', (e) => {
+      this.data.theme = this.data.theme || {};
+      this.data.theme.pattern = e.target.value;
+      this.saveState();
+      this.render();
+    });
+    onEl('ppFilterTag', 'input', (e) => {
+      this.filter.tag = e.target.value;
+      this.render();
+    });
+    onEl('ppFilterOpen', 'change', (e) => {
+      this.filter.openOnly = e.target.checked;
+      this.render();
+    });
+    onEl('ppReplaceBtn', 'click', () => this.replaceAllInMap());
+    onEl('ppReadOnly', 'change', (e) => {
+      this.data.readOnly = e.target.checked;
+      this.saveState();
+      this.render();
+      this.setPropsHint(e.target.checked ? 'Modo somente leitura ligado.' : 'Edição liberada.');
+    });
+    onEl('ppVibrate', 'change', (e) => {
+      try { localStorage.setItem('synapse:haptics', e.target.checked ? '1' : '0'); } catch (err) {}
+      if (e.target.checked) this.vibrate(12);
+    });
+    onEl('ppSaveVersion', 'click', () => this.saveVersionSnapshot());
+    onEl('ppRestoreVersion', 'click', () => this.restoreVersion());
+    onEl('ppSaveTemplate', 'click', () => this.saveCurrentAsTemplate());
+    const customBox = document.getElementById('customTemplates');
+    if (customBox) customBox.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-custom-del]');
+      if (delBtn) {
+        e.stopPropagation();
+        const id = delBtn.getAttribute('data-custom-del');
+        try {
+          const list = this.loadCustomTemplates().filter(t => t.id !== id);
+          localStorage.setItem('synapse:custom-templates', JSON.stringify(list));
+        } catch (err) {}
+        this.renderCustomTemplates();
+        return;
+      }
+      const tplBtn = e.target.closest('[data-custom-id]');
+      if (!tplBtn) return;
+      const tpl = this.loadCustomTemplates().find(t => t.id === tplBtn.getAttribute('data-custom-id'));
+      if (!tpl) return;
+      this.persistMaps();
+      const entry = {
+        id: 'map-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        folder: 'Geral',
+        updatedAt: Date.now(),
+        data: JSON.parse(JSON.stringify(this.normalizeData(tpl.data)))
+      };
+      this.maps.unshift(entry);
+      this.activeMapId = entry.id;
+      this.resetSessionForData(entry.data);
+      this.setPropsHint('Mapa criado a partir do modelo "' + tpl.name + '".');
+    });
+
+    // Nota de voz
+    let mediaRecorder = null;
+    let audioChunks = [];
+    onEl('ppAudioBtn', 'click', async () => {
+      const node = this.primaryNode();
+      if (!node) return;
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !window.MediaRecorder) {
+        this.setPropsHint('Gravação de áudio não suportada neste navegador.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        this._recording = true;
+        const btn = document.getElementById('ppAudioBtn');
+        if (btn) btn.innerHTML = '■ Parar gravação';
+        mediaRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size) audioChunks.push(ev.data); };
+        mediaRecorder.onstop = () => {
+          this._recording = false;
+          try { stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          mediaRecorder = null;
+          const reader = new FileReader();
+          reader.onload = () => {
+            node.audio = reader.result;
+            this.saveState();
+            this.render();
+          };
+          reader.readAsDataURL(blob);
+        };
+        mediaRecorder.start();
+        setTimeout(() => {
+          if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+        }, 60000);
+      } catch (err) {
+        this._recording = false;
+        this.setPropsHint('Permita o microfone para gravar a nota de voz.');
+      }
+    });
+    onEl('ppAudioRemove', 'click', () => {
+      const node = this.primaryNode();
+      if (!node) return;
+      delete node.audio;
+      this.saveState();
+      this.render();
+    });
+
+    // Anexo de arquivo
+    onEl('ppAttachBtn', 'click', () => {
+      const inp = document.getElementById('nodeFileInput');
+      if (inp) inp.click();
+    });
+    const nodeFileInput = document.getElementById('nodeFileInput');
+    if (nodeFileInput) nodeFileInput.addEventListener('change', () => {
+      const file = nodeFileInput.files && nodeFileInput.files[0];
+      nodeFileInput.value = '';
+      if (!file) return;
+      const node = this.primaryNode();
+      if (!node) return;
+      if (file.size > 2.5 * 1024 * 1024) {
+        this.setPropsHint('Arquivo maior que 2,5 MB — anexe um menor.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        node.attachment = { name: file.name, data: reader.result };
+        this.saveState();
+        this.render();
+      };
+      reader.readAsDataURL(file);
+    });
+    onEl('ppAttachRemove', 'click', () => {
+      const node = this.primaryNode();
+      if (!node) return;
+      delete node.attachment;
+      this.saveState();
+      this.render();
+    });
+
+    // Esboço (outline)
+    const btnOutline = document.getElementById('btnOutline');
+    if (btnOutline) btnOutline.onclick = () => this.toggleOutline();
+    const btnCloseOutline = document.getElementById('btnCloseOutline');
+    if (btnCloseOutline) btnCloseOutline.onclick = () => this.toggleOutline(false);
+    const outlineList = document.getElementById('outlineList');
+    if (outlineList) {
+      outlineList.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-oact]');
+        if (!b) return;
+        const id = b.getAttribute('data-node-id');
+        const act = b.getAttribute('data-oact');
+        if (act === 'delete') {
+          this.deleteNode(id);
+          this.renderOutline();
+          return;
+        }
+        if (act === 'child') this.addChildNode(id);
+        else this.addSiblingNode(id);
+        setTimeout(() => {
+          const inp = outlineList.querySelector('[data-node-id="' + this.selectedNodeId + '"]');
+          if (inp) { inp.focus(); if (inp.select) inp.select(); }
+        }, 120);
+      });
+      outlineList.addEventListener('change', (e) => {
+        const inp = e.target.closest('.outline-input');
+        if (!inp) return;
+        const n = this.findNode(inp.getAttribute('data-node-id'));
+        if (!n) return;
+        n.text = inp.value.trim();
+        this.saveState();
+      });
+      outlineList.addEventListener('keydown', (e) => {
+        const inp = e.target.closest('.outline-input');
+        if (!inp || e.key !== 'Enter') return;
+        e.preventDefault();
+        const id = inp.getAttribute('data-node-id');
+        if (e.shiftKey) this.addChildNode(id);
+        else this.addSiblingNode(id);
+        setTimeout(() => {
+          const ni = outlineList.querySelector('[data-node-id="' + this.selectedNodeId + '"]');
+          if (ni) { ni.focus(); if (ni.select) ni.select(); }
+        }, 120);
+      });
+    }
+
+    // IA (Google AI Studio)
+    const btnAI = document.getElementById('btnAI');
+    if (btnAI) btnAI.onclick = () => this.openAIModal('create');
+    onEl('btnCloseAI', 'click', () => this.closeAIModal());
+    onEl('btnAISaveKey', 'click', () => {
+      this.syncAISettingsFromInputs();
+      const st = document.getElementById('aiStatus');
+      if (st) st.textContent = 'Chave salva neste aparelho.';
+    });
+    onEl('btnAIRemoveKey', 'click', () => {
+      this.saveAISettings({});
+      const k = document.getElementById('aiApiKeyInput');
+      if (k) k.value = '';
+      const st = document.getElementById('aiStatus');
+      if (st) st.textContent = 'Chave removida deste aparelho.';
+    });
+    onEl('btnAITest', 'click', () => this.testAIConnection());
+    onEl('btnAIGenerate', 'click', () => this.generateWithAI());
+
+    // Botão voltar do Android/navegador: fecha o que está aberto antes de sair
+    try { history.pushState({ synapse: true }, ''); } catch (e) {}
+    window.addEventListener('popstate', () => {
+      const repush = () => { try { history.pushState({ synapse: true }, ''); } catch (e) {} };
+      if (this.editingNodeId) { this.finishNodeEditing(true); repush(); return; }
+      if (this.connectMode) { this.toggleConnectMode(); repush(); return; }
+      const aiModal = document.getElementById('aiModal');
+      if (aiModal && !aiModal.classList.contains('hidden')) { this.closeAIModal(); repush(); return; }
+      const mapsModal = document.getElementById('mapsModal');
+      if (mapsModal && !mapsModal.classList.contains('hidden')) { mapsModal.classList.add('hidden'); repush(); return; }
+      if (this.exportModal && !this.exportModal.classList.contains('hidden')) { this.exportModal.classList.add('hidden'); repush(); return; }
+      if (this.outlineOpen) { this.toggleOutline(false); repush(); return; }
+      if (document.body.classList.contains('presenting')) { this.exitPresentation(); repush(); return; }
+      const propsPanelEl = document.getElementById('propsPanel');
+      if (propsPanelEl && propsPanelEl.classList.contains('open')) {
+        propsPanelEl.classList.remove('open');
+        const bp = document.getElementById('btnProps');
+        if (bp) bp.classList.remove('active');
+        repush();
+        return;
+      }
+      if (!/index\.html$/.test(location.pathname)) {
+        location.href = 'index.html';
+        return;
+      }
+      repush();
+    });
+
+    /* ===== Rodada completa: painel estendido, esboço, IA, voltar ===== */
+        // Exportação
     const btnExport = document.getElementById('btnExport');
     const btnCloseExport = document.getElementById('btnCloseExport');
     btnExport.onclick = () => this.exportModal.classList.remove('hidden');
@@ -2138,6 +3287,7 @@ class MiMindApp {
     document.getElementById('exportMM').onclick = () => this.exportMM();
     document.getElementById('exportHTML').onclick = () => this.exportHTML();
     document.getElementById('exportCSV').onclick = () => this.exportCSV();
+    document.getElementById('exportShare').onclick = () => this.sharePNG();
 
     // Importação
     const btnImport = document.getElementById('btnImport');
@@ -2187,7 +3337,7 @@ class MiMindApp {
       svgContent += `
         <g transform="translate(${node.x - w / 2}, ${node.y - h / 2})">
           <rect width="${w}" height="${h}" rx="${rx}" fill="${node.color}" />
-          <text x="${w / 2}" y="${h / 2 + 5}" fill="${node.textColor || '#fff'}" font-size="13" font-family="sans-serif" font-weight="600" text-anchor="middle">${this.esc((node.icon ? node.icon + ' ' : '') + (node.text || ''))}</text>
+          <text x="${w / 2}" y="${h / 2 + 5}" fill="${node.textColor || '#fff'}" font-size="13" font-family="${this.esc(FONT_FAMILIES[node.fontFamily] || 'sans-serif')}" font-weight="600" text-anchor="middle">${this.esc((node.icon ? node.icon + ' ' : '') + (node.text || ''))}</text>
         </g>
       `;
       if (!node.collapsed && node.children) {
@@ -2210,7 +3360,7 @@ class MiMindApp {
   }
 
   // Exportar para PNG Alta Definição
-  exportPNG() {
+  buildPNGCanvas() {
     const bbox = this.calculateBoundingBox();
     const padding = 80;
     const width = Math.max(800, bbox.width + padding * 2);
@@ -2273,6 +3423,11 @@ class MiMindApp {
     drawNodes(this.data.root);
     (this.data.floating || []).forEach(f => drawNodes(f));
 
+    return canvas;
+  }
+  exportPNG() {
+    const canvas = this.buildPNGCanvas();
+    if (!canvas) return;
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
     a.download = `${this.data.title || 'mapa-mental'}.png`;

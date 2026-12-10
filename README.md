@@ -52,7 +52,9 @@ As ferramentas abrem **em branco**: o mapa mental começa só com o nó central 
 - **Buscar** qualquer texto no mapa, enquadrar tudo, **modo apresentação** passo a passo e **modelos** (blank, estudos, projeto, SWOT, tarefas).
 - **Importar/exportar**: JSON, PNG, SVG, Markdown, OPML, FreeMind (.mm), HTML e CSV.
 - Ao **tocar num nó**, uma **barra de ferramentas horizontal rolável** aparece junto a ele com as ações do nó (editar, filho, irmão, duplicar, copiar, colar, excluir, cor, texto, formato, estilo, flutuar, ligar, concluir, prioridade, notas, imagem, link, checklist, recolher, subir/descer e enquadrar). A edição do texto também abre por duplo clique/duplo toque, com caixa de texto sobre o nó.
-- Pinça de dois dedos para zoom no celular.
+- **Vista em esboço (outline)** editável sincronizada, **modo foco** (escurece o resto do mapa), **paletas de cor nomeadas** por ramo, **delimitador de grupo** + **nó-resumo**, **etiquetas + progresso** com filtro, **buscar e substituir**, layouts **linha do tempo, fishbone e matriz**, apresentação por ramo (slide = ramo inteiro), **nota de voz**, **anexo de arquivo**, **desenhar dentro do nó** (abre o Traço Livre e volta com a imagem), **histórico de versões** restaurável, **modelos próprios** salvos, alinhamento/família de fonte e **modo somente leitura**.
+- **IA (Google AI Studio):** botão **IA** para colar sua chave (fica só no aparelho) e gerar mapa novo a partir de um tema/texto, expandir um nó ou resumir um ramo nas notas do nó.
+- Pinça de dois dedos para zoom no celular; **um dedo** move o mapa.
 
 ---
 
@@ -89,6 +91,8 @@ Cada push na `main` gera automaticamente um APK novo na aba **Releases** do repo
 ## 🔍 Análise vs. referências — o que falta (XMind, MindMeister, SimpleMind, miMind, Excalidraw, tldraw)
 
 Levantamento feito contra as páginas oficiais dos concorrentes. “Temos” abaixo é o que já está no app; o foco é o que **eles têm e nós ainda não**.
+
+> **Atualização:** boa parte dos itens P0/P1 abaixo já foi implementada (vista em esboço, modo foco, paletas de cor, delimitador/resumo, layouts linha do tempo/fishbone/matriz, etiquetas/progresso/filtros, buscar-e-substituir, apresentação por ramo, áudio/anexo, desenhar dentro do nó, histórico de versões, modelos próprios, setas ligadas, molduras, notas adesivas, busca no quadro, guias inteligentes, laser, carimbos, recorte/espelhar e IA com chave do Google AI Studio). Colaboração em nuvem, vídeo/locais/tabelas-gráficos e embeds seguem no backlog.
 
 ### Já temos (não precisa refazer)
 Mapa com vários arquivos/pastas e autosave, 3 layouts, 11 formatos, temas de fundo, linhas curva/reta/cotovelo/tracejada, relações com rótulo, nós flutuantes, reanexar ao arrastar, seleção múltipla, checklist, notas, imagem, link, prioridade/prazo, busca, enquadrar, apresentação passo a passo, modelos básicos, barra de ferramentas ao tocar no nó e importar/exportar JSON/PNG/SVG/MD/OPML/.mm/HTML/CSV. No Traço Livre: quadro infinito, formas, seta, texto dentro de formas, camadas, agrupar, alinhar/distribuir, efeito à mão, minimapa e quadros com autosave.
@@ -149,8 +153,8 @@ Ordem sugerida de prioridade. Nada disso está implementado ainda — é a fila 
 
 ### Curto prazo (cara de app profissional, custo baixo)
 - [ ] **Ícone próprio + tela de abertura (splash)** do Synapse Suite em todos os tamanhos (hoje usa o ícone padrão do Capacitor) e **identidade visual unificada** entre hub, mapa mental e Traço Livre (mesmas cores, raios e sombras).
-- [ ] **Botão voltar do Android bem comportado**: fecha painel/menu/modal ou volta ao hub antes de sair do app (hoje o voltar fecha o app).
-- [ ] **Aviso de nova versão**: ao abrir, checar a última Release e mostrar um aviso discreto de “atualização disponível” (sem bloquear o uso).
+- [x] **Botão voltar do Android bem comportado**: fecha painel/menu/modal ou volta ao hub antes de sair do app. *(feito)*
+- [x] **Aviso de nova versão**: ao abrir, checar a última Release e mostrar um aviso discreto de “atualização disponível” (sem bloquear o uso). *(feito — banner no hub)*
 - [ ] **Onboarding curtinho** na primeira abertura (3 dicas: tocar no nó abre a barra de ferramentas, 1 dedo move o mapa, 2 dedos = zoom) e **“continuar de onde parei”** no hub (último mapa/quadro aberto em destaque).
 - [ ] **Acessibilidade**: alvos de toque com tamanho mínimo confortável, contraste conferido nos temas, fonte escalável e rótulos em todos os botões só-ícone.
 

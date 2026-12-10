@@ -24,16 +24,22 @@ da primeira abertura, inclusive no celular/tablet (toque, pinça para zoom).
 - **Quadro infinito** com pan (arrastar com a mão, `Espaço`, botão do meio/direito) e zoom
   (`Ctrl` + roda do mouse, pinça, botões `+`/`−`, `0` enquadra tudo, `1` volta a 100%).
 - **Ferramentas:** selecionar/mover, mão, desenho livre, borracha, retângulo, elipse,
-  losango, triângulo, estrela, linha, seta, texto e inserção de imagens (botão ou arrastar
-  o arquivo da imagem para dentro do quadro).
+  losango, triângulo, estrela, linha, seta, texto, moldura com título, nota adesiva, apontador
+  laser e inserção de imagens (botão ou arrastar o arquivo da imagem para dentro do quadro).
 - **Texto onde quiser:** ferramenta de texto **ou duplo clique dentro de uma forma** para
   escrever dentro dela.
 - **Estilo completo:** cores de traço e preenchimento (com cor personalizada), espessura,
   tracejado/pontilhado, **efeito tremido “à mão”**, cantos arredondados e opacidade.
-- **Edição de verdade:** redimensionar pelas alças, girar, arrastar as pontas de
-  linhas/setas, seleção múltipla (Shift), mover vários juntos, alinhar e distribuir,
+- **Edição de verdade:** redimensionar pelas alças, girar, arrastar todas as pontas de
+  linhas/setas (duplo clique no meio adiciona ponto, `Alt`+clique remove), setas **grudadas**
+  nas formas que acompanham ao mover, espelhar (`Shift+H/V`), recortar imagem, busca no
+  quadro (`Ctrl+F`), guias inteligentes de alinhamento, biblioteca de carimbos, copiar/colar
+  estilo (`Ctrl+Alt+C/V`), duplicar arrastando com `Alt`, capturar cor (`Alt+Shift`+clique),
+  seleção múltipla (Shift), mover vários juntos, alinhar e distribuir,
   agrupar/desagrupar (`Ctrl+G`), duplicar, copiar/colar, camadas com mostrar/ocultar,
   bloquear e reordenar, menu do botão direito e desfazer/refazer completos (`Ctrl+Z/Y`).
+- **IA opcional (sua chave):** botão ✨ para usar a API do Google AI Studio (Gemini) — a chave
+  fica salva só no aparelho — e gerar diagramas a partir de uma descrição, em quadro novo ou no atual.
 - **Vários quadros:** crie quantos quiser, renomeie, troque o “papel” (branco, creme, menta,
   céu, grafite…), e tudo é **salvo automaticamente** no navegador (`localStorage`).
 - **Exportar:** PNG em 1×/2×/3× (com ou sem fundo), SVG vetorial, copiar como imagem e
@@ -45,11 +51,15 @@ da primeira abertura, inclusive no celular/tablet (toque, pinça para zoom).
 
 | Tecla | Ação |
 |---|---|
-| `V` `H` `P` `E` `R` `O` `D` `L` `A` `T` | Selecionar, Mão, Desenho livre, Borracha, Retângulo, Elipse, Losango, Linha, Seta, Texto |
+| `V` `H` `P` `E` `R` `O` `D` `L` `A` `T` `F` `N` `K` | Selecionar, Mão, Desenho livre, Borracha, Retângulo, Elipse, Losango, Linha, Seta, Texto, Moldura, Nota adesiva, Laser |
 | `Ctrl+Z` / `Ctrl+Y` | Desfazer / Refazer |
 | `Ctrl+C` `Ctrl+V` `Ctrl+X` `Ctrl+D` | Copiar, colar, recortar, duplicar |
 | `Ctrl+G` / `Ctrl+Shift+G` | Agrupar / desagrupar |
 | `Ctrl+S` | Salvar o desenho (.traco.json) |
+| `Ctrl+F` | Buscar texto no quadro |
+| `Ctrl+Alt+C` / `Ctrl+Alt+V` | Copiar / colar estilo do elemento |
+| `Shift+H` / `Shift+V` | Virar horizontal / vertical |
+| `Alt`+arrastar | Duplicar ao mover |
 | `G` | Mostrar/ocultar grade |
 | `Del` | Excluir seleção |
 | Setas (+`Shift`) | Mover 1 px (10 px com Shift) |
@@ -70,6 +80,7 @@ js/
   export.js     exportação PNG/SVG/JSON e importação
   ui.js         painéis de estilo/camadas/quadros, menus e janelas
   main.js       inicialização (os quadros começam em branco)
+  ai.js         IA (Google AI Studio): gerar diagramas da descrição; enviar desenho ao mapa mental
 ```
 
 ## Privacidade

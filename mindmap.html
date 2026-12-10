@@ -4,8 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>miMind Web - Mapa Mental Completo</title>
-  <link rel="stylesheet" href="style.css?v=5">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <!-- Barra de Ferramentas Superior (Estilo miMind) -->
@@ -29,6 +28,12 @@
       </button>
       <button id="btnProps" class="tool-btn" title="Propriedades do nó e do mapa">
         <i class="fa-solid fa-sliders"></i> <span>Propriedades</span>
+      </button>
+      <button id="btnOutline" class="tool-btn" title="Vista em esboço (outline)">
+        <i class="fa-solid fa-list-ul"></i> <span>Esboço</span>
+      </button>
+      <button id="btnAI" class="tool-btn primary" title="IA — usar minha chave do Google AI Studio">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> <span>IA</span>
       </button>
 
       <div class="divider"></div>
@@ -91,6 +96,7 @@
       </button>
       <input type="file" id="fileInput" accept=".json,.mm,.opml,.md,.csv,.xml" style="display: none;">
       <input type="file" id="nodeImageInput" accept="image/*" style="display: none;">
+      <input type="file" id="nodeFileInput" style="display: none;">
     </div>
   </header>
 
@@ -128,6 +134,12 @@
           <button type="button" id="ppRelationDelete" class="pp-btn text-danger wide-btn">Excluir conexão</button>
         </div>
 
+        <div id="boundaryBox" class="pp-relation hidden">
+          <label>Grupo delimitado selecionado</label>
+          <input type="text" id="ppBoundaryLabel" class="pp-input" placeholder="Título do grupo">
+          <button type="button" id="ppBoundaryDelete" class="pp-btn text-danger wide-btn">Excluir delimitador</button>
+        </div>
+
         <h4 class="pp-title">Aparência</h4>
         <div class="pp-row">
           <label>Cor de fundo</label>
@@ -154,6 +166,23 @@
           </select>
         </div>
         <div class="pp-row">
+          <label>Alinhamento</label>
+          <select id="ppAlign" class="pp-select">
+            <option value="center">Centro</option>
+            <option value="left">Esquerda</option>
+            <option value="right">Direita</option>
+          </select>
+        </div>
+        <div class="pp-row">
+          <label>Família da fonte</label>
+          <select id="ppFontFamily" class="pp-select">
+            <option value="sans">Sistema</option>
+            <option value="serif">Serifada</option>
+            <option value="mono">Monoespaçada</option>
+            <option value="hand">À mão</option>
+          </select>
+        </div>
+        <div class="pp-row">
           <label>Fonte (<output id="ppFontSizeOut">14px</output>)</label>
           <input type="range" id="ppFontSize" min="11" max="28" step="1" value="14">
         </div>
@@ -167,8 +196,9 @@
         <h4 class="pp-title">Conteúdo</h4>
         <div class="pp-rowcol">
           <label>Ícone</label>
+          <input type="text" id="ppIconInput" class="pp-input" maxlength="4" placeholder="Cole um emoji (ex.: 🚀)">
           <div class="emoji-row" id="ppEmojiRow">
-            <button type="button" data-emoji="⭐">⭐</button><button type="button" data-emoji="💡">💡</button><button type="button" data-emoji="🎯">🎯</button><button type="button" data-emoji="📌">📌</button><button type="button" data-emoji="🚩">🚩</button><button type="button" data-emoji="✅">✅</button><button type="button" data-emoji="📚">📚</button><button type="button" data-emoji="💻">💻</button><button type="button" data-emoji="🎨">🎨</button><button type="button" data-emoji="💰">💰</button><button type="button" data-emoji="">⌫</button>
+            <button type="button" data-emoji="⭐">⭐</button><button type="button" data-emoji="💡">💡</button><button type="button" data-emoji="🎯">🎯</button><button type="button" data-emoji="📌">📌</button><button type="button" data-emoji="🚩">🚩</button><button type="button" data-emoji="✅">✅</button><button type="button" data-emoji="📚">📚</button><button type="button" data-emoji="💻">💻</button><button type="button" data-emoji="🎨">🎨</button><button type="button" data-emoji="💰">💰</button><button type="button" data-emoji="❤️">❤️</button><button type="button" data-emoji="🔥">🔥</button><button type="button" data-emoji="🎓">🎓</button><button type="button" data-emoji="💼">💼</button><button type="button" data-emoji="🏠">🏠</button><button type="button" data-emoji="✈️">✈️</button><button type="button" data-emoji="🍎">🍎</button><button type="button" data-emoji="⚽">⚽</button><button type="button" data-emoji="🎵">🎵</button><button type="button" data-emoji="🔬">🔬</button><button type="button" data-emoji="💡">💡</button><button type="button" data-emoji="⏰">⏰</button><button type="button" data-emoji="📅">📅</button><button type="button" data-emoji="💬">💬</button><button type="button" data-emoji="🔗">🔗</button><button type="button" data-emoji="🌱">🌱</button><button type="button" data-emoji="🛒">🛒</button><button type="button" data-emoji="📝">📝</button><button type="button" data-emoji="🚀">🚀</button><button type="button" data-emoji="🏆">🏆</button><button type="button" data-emoji="❓">❓</button><button type="button" data-emoji="➕">➕</button><button type="button" data-emoji="➖">➖</button><button type="button" data-emoji="✔️">✔️</button><button type="button" data-emoji="❌">❌</button><button type="button" data-emoji="">⌫</button>
           </div>
         </div>
         <div class="pp-row">
@@ -213,6 +243,32 @@
           <label>Prazo</label>
           <input type="date" id="ppDue" class="pp-input">
         </div>
+        <div class="pp-rowcol">
+          <label>Etiquetas (separadas por vírgula)</label>
+          <input type="text" id="ppTags" class="pp-input" placeholder="ex.: urgente, revisão, estudo">
+        </div>
+        <div class="pp-row">
+          <label>Progresso (<output id="ppProgressOut">0%</output>)</label>
+          <input type="range" id="ppProgress" min="0" max="100" step="5" value="0">
+        </div>
+        <h4 class="pp-title">Áudio e anexo</h4>
+        <div class="pp-row">
+          <label>Nota de voz</label>
+          <span class="pp-inline-btns">
+            <button type="button" id="ppAudioBtn" class="pp-btn small-btn"><i class="fa-solid fa-microphone"></i> Gravar</button>
+            <button type="button" id="ppAudioRemove" class="pp-btn small-btn text-danger hidden">Remover</button>
+          </span>
+        </div>
+        <audio id="ppAudioPlayer" class="pp-audio-player hidden" controls></audio>
+        <div class="pp-row">
+          <label>Arquivo anexo</label>
+          <span class="pp-inline-btns">
+            <button type="button" id="ppAttachBtn" class="pp-btn small-btn"><i class="fa-solid fa-paperclip"></i> Anexar</button>
+            <a id="ppAttachOpen" class="pp-btn small-btn hidden" href="#" download>Abrir</a>
+            <button type="button" id="ppAttachRemove" class="pp-btn small-btn text-danger hidden">Remover</button>
+          </span>
+        </div>
+        <p id="ppAttachName" class="pp-note"></p>
       </div>
     </div>
 
@@ -221,9 +277,27 @@
       <div class="seg-row" id="layoutSeg">
         <button type="button" class="seg-btn active" data-layout="balanced">Equilibrado</button>
         <button type="button" class="seg-btn" data-layout="right">Só direita</button>
-        <button type="button" class="seg-btn" data-layout="down">Árvore ↓</button>
+        <button type="button" class="seg-btn" data-layout="down">Organograma</button>
+        <button type="button" class="seg-btn" data-layout="timeline">Linha do tempo</button>
+        <button type="button" class="seg-btn" data-layout="fishbone">Fishbone</button>
+        <button type="button" class="seg-btn" data-layout="matrix">Matriz</button>
       </div>
       <p class="pp-note">Equilibrado = ramos dos dois lados (estilo miMind clássico).</p>
+      <div class="pp-row">
+        <label>Paleta de cores</label>
+        <select id="ppPalette" class="pp-select">
+          <option value="">Manual (cores dos nós)</option>
+          <option value="aurora">Aurora</option>
+          <option value="oceano">Oceano</option>
+          <option value="floresta">Floresta</option>
+          <option value="por-do-sol">Pôr do sol</option>
+          <option value="pastel">Pastel</option>
+          <option value="terracota">Terracota</option>
+          <option value="noite">Noite</option>
+          <option value="grafite">Grafite</option>
+        </select>
+      </div>
+      <p class="pp-note">Aplicar uma paleta recolore o mapa inteiro por ramo (fundo incluso).</p>
 
       <h4 class="pp-title">Fundo do mapa</h4>
       <div class="swatches" id="ppBgSwatches">
@@ -246,18 +320,47 @@
         </select>
       </div>
       <label class="pp-checkline"><input type="checkbox" id="ppDashed"> Linhas tracejadas</label>
+      <div class="pp-row">
+        <label>Padrão do fundo</label>
+        <select id="ppPattern" class="pp-select">
+          <option value="dots">Pontos</option>
+          <option value="grid">Grade</option>
+          <option value="lines">Linhas</option>
+          <option value="none">Liso</option>
+        </select>
+      </div>
 
       <h4 class="pp-title">Buscar no mapa</h4>
       <div class="pp-check-add">
         <input type="text" id="ppSearch" class="pp-input" placeholder="Texto do nó...">
         <button type="button" id="ppSearchBtn" class="pp-btn small-btn">Achar</button>
       </div>
+      <div class="pp-check-add">
+        <input type="text" id="ppReplace" class="pp-input" placeholder="Substituir por...">
+        <button type="button" id="ppReplaceBtn" class="pp-btn small-btn">Substituir tudo</button>
+      </div>
       <p class="pp-note" id="ppSearchInfo">Acha e centraliza cada nó com o texto. <kbd>Ctrl+F</kbd> abre aqui.</p>
+      <h4 class="pp-title">Filtrar (escurece o que não combina)</h4>
+      <div class="pp-rowcol">
+        <label>Etiqueta</label>
+        <input type="text" id="ppFilterTag" class="pp-input" placeholder="ex.: urgente">
+      </div>
+      <label class="pp-checkline"><input type="checkbox" id="ppFilterOpen"> Só não concluídos</label>
 
       <h4 class="pp-title">Ações do mapa</h4>
+      <label class="pp-checkline"><input type="checkbox" id="ppReadOnly"> Somente leitura (trava as edições)</label>
+      <label class="pp-checkline"><input type="checkbox" id="ppVibrate" checked> Vibração nos toques (celular)</label>
       <div class="pp-actions">
         <button type="button" id="ppFitMap" class="pp-btn"><i class="fa-solid fa-expand"></i> Enquadrar tudo</button>
         <button type="button" id="ppPresentMap" class="pp-btn"><i class="fa-solid fa-play"></i> Apresentar</button>
+        <button type="button" id="ppSaveVersion" class="pp-btn"><i class="fa-solid fa-history"></i> Salvar versão</button>
+      </div>
+      <div class="pp-rowcol">
+        <label>Restaurar versão</label>
+        <span class="pp-inline-input">
+          <select id="ppVersionSelect" class="pp-select"><option value="">Nenhuma versão salva</option></select>
+          <button type="button" id="ppRestoreVersion" class="pp-btn small-btn">Restaurar</button>
+        </span>
       </div>
 
       <h4 class="pp-title">Modelos (novo mapa)</h4>
@@ -268,7 +371,13 @@
         <button type="button" class="pp-btn" data-template="project">Projeto</button>
         <button type="button" class="pp-btn" data-template="swot">SWOT</button>
         <button type="button" class="pp-btn" data-template="task">Tarefas</button>
+        <button type="button" class="pp-btn" data-template="brainstorm">Brainstorm</button>
+        <button type="button" class="pp-btn" data-template="week">Semana</button>
       </div>
+      <div class="pp-actions" style="margin-top:8px">
+        <button type="button" id="ppSaveTemplate" class="pp-btn"><i class="fa-solid fa-bookmark"></i> Salvar mapa atual como modelo</button>
+      </div>
+      <div id="customTemplates" class="pp-actions" style="margin-top:7px"></div>
     </div>
   </aside>
 
@@ -296,6 +405,11 @@
     <button type="button" data-action="collapse"><i class="fa-solid fa-folder-tree"></i><span>Recolher</span></button>
     <button type="button" data-action="up"><i class="fa-solid fa-arrow-up"></i><span>Subir</span></button>
     <button type="button" data-action="down"><i class="fa-solid fa-arrow-down"></i><span>Descer</span></button>
+    <button type="button" data-action="focus"><i class="fa-solid fa-target"></i><span>Foco</span></button>
+    <button type="button" data-action="boundary"><i class="fa-solid fa-vector-square"></i><span>Delimitar</span></button>
+    <button type="button" data-action="summary"><i class="fa-solid fa-list-ul"></i><span>Resumo</span></button>
+    <button type="button" data-action="draw"><i class="fa-solid fa-pen-nib"></i><span>Desenhar</span></button>
+    <button type="button" data-action="ai"><i class="fa-solid fa-wand-magic-sparkles"></i><span>IA</span></button>
     <button type="button" data-action="fit"><i class="fa-solid fa-expand"></i><span>Enquadrar</span></button>
   </div>
 
@@ -397,11 +511,75 @@
               <strong>Planilha CSV</strong>
               <small>Uma linha por nó, com o caminho completo</small>
             </button>
+            <button id="exportShare" class="export-btn">
+              <i class="fa-solid fa-share-nodes"></i>
+              <strong>Compartilhar imagem</strong>
+              <small>Envia o PNG pelo WhatsApp, e-mail etc. (no celular)</small>
+            </button>
           </div>
         </div>
       </div>
     </div>
   </main>
+
+  <!-- Vista em esboço (outline) -->
+  <div id="outlinePanel" class="outline-panel hidden">
+    <div class="outline-head">
+      <h3><i class="fa-solid fa-list-ul"></i> Esboço</h3>
+      <span class="pp-note">Enter = irmão · Shift+Enter = filho · edita aqui e volta ao mapa atualizado</span>
+      <button type="button" id="btnCloseOutline" class="btn-close" title="Fechar esboço">&times;</button>
+    </div>
+    <div id="outlineList" class="outline-list"></div>
+  </div>
+
+  <!-- Modal IA (Google AI Studio) -->
+  <div id="aiModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-wand-magic-sparkles"></i> IA — Google AI Studio</h3>
+        <button class="btn-close" id="btnCloseAI">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Sua chave fica salva <strong>só neste aparelho</strong> e é usada para chamar a API do Google. <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Pegue sua chave no Google AI Studio</a>.</p>
+        <div class="pp-rowcol">
+          <label>Chave de API</label>
+          <input type="password" id="aiApiKeyInput" class="pp-input" placeholder="AIza..." autocomplete="off">
+        </div>
+        <div class="pp-row">
+          <label>Modelo</label>
+          <select id="aiModelSel" class="pp-select">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash (rápido)</option>
+            <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (econômico)</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro (qualidade)</option>
+          </select>
+        </div>
+        <div class="pp-check-add">
+          <button type="button" id="btnAISaveKey" class="pp-btn small-btn">Salvar chave</button>
+          <button type="button" id="btnAITest" class="pp-btn small-btn">Testar conexão</button>
+          <button type="button" id="btnAIRemoveKey" class="pp-btn small-btn text-danger">Remover</button>
+        </div>
+        <div class="pp-row" style="margin-top:14px">
+          <label>O que fazer</label>
+          <select id="aiActionSel" class="pp-select">
+            <option value="create">Criar mapa novo</option>
+            <option value="expand">Expandir nó selecionado</option>
+            <option value="summary">Resumir ramo nas notas</option>
+          </select>
+        </div>
+        <div class="pp-rowcol">
+          <label>Tema ou texto</label>
+          <textarea id="aiPromptInput" class="pp-textarea" rows="4" placeholder="Ex.: plano de estudos de matemática para o ENEM em 3 meses... ou cole um texto longo"></textarea>
+        </div>
+        <p id="aiStatus" class="pp-note">A IA recebe o texto que você escrever (e, ao expandir/resumir, o conteúdo do ramo).</p>
+        <button type="button" id="btnAIGenerate" class="pp-btn wide-btn" style="background:var(--primary-color);color:#fff;border-color:var(--primary-color)">Gerar com IA</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="appToast" class="app-toast hidden">
+    <span id="appToastMsg"></span>
+    <button type="button" id="appToastAction">Desfazer</button>
+  </div>
 
   <!-- Modal Meus Mapas -->
   <div id="mapsModal" class="modal-backdrop hidden">
@@ -444,6 +622,7 @@
     </div>
   </footer>
 
-  <script src="script.js?v=5"></script>
+  <script src="icons.js?v=6"></script>
+  <script src="script.js?v=6"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@ var viewW = 0, viewH = 0, dpr = 1;
 var drawQueued = false;
 var minimapDirty = true;
 var marqueeRect = null;       // {minX,minY,maxX,maxY} em coordenadas do mundo
+var laserTrail = [];          // pontos da caneta laser (espaço de tela, com tempo)
 var gesturePreviewEl = null;  // elemento sendo criado
 
 function initCanvas() {
@@ -101,6 +102,8 @@ function draw() {
     if (!el.hidden) drawElement(ctx, el);
   });
   drawMarqueeAndHandles();
+  drawSmartGuides();
+  if (drawLaser()) requestDraw(true);
   if (minimapDirty) { drawMinimap(); minimapDirty = false; }
 }
 function visibleWorldRect() {
@@ -130,6 +133,7 @@ function drawElement(c, el) {
   var ctr = elCenter(el);
   c.translate(ctr.x, ctr.y);
   c.rotate(el.angle || 0);
+  c.scale(el.flipX ? -1 : 1, el.flipY ? -1 : 1);
   c.translate(-el.w / 2, -el.h / 2);
   c.lineCap = 'round';
   c.lineJoin = 'round';
@@ -139,7 +143,11 @@ function drawElement(c, el) {
   applyDash(c, el);
 
   var t = el.type;
-  if (t === 'rect' || t === 'ellipse' || t === 'diamond' || t === 'triangle' || t === 'star') {
+  if (t === 'frame') {
+    drawFrame(c, el);
+  } else if (t === 'sticky') {
+    drawSticky(c, el);
+  } else if (t === 'rect' || t === 'ellipse' || t === 'diamond' || t === 'triangle' || t === 'star') {
     drawShape(c, el);
     if (el.label) drawLabel(c, el);
   } else if (t === 'line' || t === 'arrow') {
@@ -254,6 +262,60 @@ function roundedRectOutlinePoints(el, rng, rough) {
   arc(r, r, Math.PI, Math.PI * 1.5);
   return pts;
 }
+function drawFrame(c, el) {
+  c.save();
+  c.fillStyle = (el.fill && el.fill !== 'transparent') ? el.fill : 'rgba(148,163,184,0.10)';
+  roundedRectPath(c, 0, 0, el.w, el.h, el.cornerRadius || 8);
+  c.fill();
+  c.strokeStyle = el.stroke;
+  c.setLineDash([10, 7]);
+  roundedRectPath(c, 0, 0, el.w, el.h, el.cornerRadius || 8);
+  c.stroke();
+  c.setLineDash([]);
+  if (el.label) {
+    c.fillStyle = el.stroke;
+    c.font = '700 ' + labelFontSize(el) + 'px ' + FONT_STACK;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillText(el.label, 12, 10);
+  }
+  c.restore();
+}
+function drawSticky(c, el) {
+  var rough = el.roughness == null ? 0.6 : el.roughness;
+  c.fillStyle = (el.fill && el.fill !== 'transparent') ? el.fill : '#fff3bf';
+  c.strokeStyle = el.stroke;
+  roundedRectPath(c, 0, 0, el.w, el.h, Math.min(10, el.cornerRadius || 8));
+  c.fill();
+  if (rough > 0.12) {
+    var rng = mulberry32(el.seed || 5);
+    var cs = [[0, 0], [el.w, 0], [el.w, el.h], [0, el.h]];
+    for (var i = 0; i < cs.length; i++) {
+      var a = cs[i], b = cs[(i + 1) % cs.length];
+      sketchSegment(c, a[0], a[1], b[0], b[1], rng, rough);
+    }
+  } else {
+    roundedRectPath(c, 0, 0, el.w, el.h, Math.min(10, el.cornerRadius || 8));
+    c.stroke();
+  }
+  // dobra no canto inferior direito
+  c.beginPath();
+  c.moveTo(el.w - 20, el.h);
+  c.lineTo(el.w, el.h - 20);
+  c.lineTo(el.w, el.h);
+  c.closePath();
+  c.fillStyle = 'rgba(0,0,0,0.12)';
+  c.fill();
+  if (el.label) {
+    var info = wrapLabel(el);
+    c.fillStyle = luminance(el.fill || '#fff3bf') > 0.55 ? '#292524' : '#ffffff';
+    c.font = styleFont(el, info.fontSize);
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    var lh = info.fontSize * 1.3;
+    info.lines.forEach(function (ln, idx) { c.fillText(ln, 12, 12 + idx * lh); });
+  }
+}
 function drawShape(c, el) {
   var rough = el.roughness == null ? 0.6 : el.roughness;
   // preenchimento (sempre com o caminho limpo)
@@ -352,25 +414,60 @@ function drawFreedraw(c, el) {
   c.stroke();
 }
 function drawLineLike(c, el, isArrow) {
-  if (!el.points || el.points.length < 2) return;
+  var pts = isArrow ? arrowDisplayPoints(el) : el.points;
+  if (!pts || pts.length < 2) return;
   c.strokeStyle = el.stroke;
+  var style = el.arrowStyle || 'straight';
   c.beginPath();
-  c.moveTo(el.points[0][0], el.points[0][1]);
-  for (var i = 1; i < el.points.length; i++) c.lineTo(el.points[i][0], el.points[i][1]);
+  if (style === 'curve') {
+    c.moveTo(pts[0][0], pts[0][1]);
+    if (pts.length === 2) {
+      c.lineTo(pts[1][0], pts[1][1]);
+    } else {
+      for (var i = 1; i < pts.length - 1; i++) {
+        var mx = (pts[i][0] + pts[i + 1][0]) / 2;
+        var my = (pts[i][1] + pts[i + 1][1]) / 2;
+        c.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+      }
+      c.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+    }
+  } else if (style === 'elbow') {
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (var j = 1; j < pts.length; j++) {
+      c.lineTo(pts[j][0], pts[j - 1][1]);
+      c.lineTo(pts[j][0], pts[j][1]);
+    }
+  } else {
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (var k = 1; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]);
+  }
   c.stroke();
   if (!isArrow) return;
   c.setLineDash([]);
-  var a = el.points[el.points.length - 2], b = el.points[el.points.length - 1];
-  var ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-  var segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  var head = clamp(Math.max(14, el.strokeWidth * 4.2), 12, Math.max(12, segLen * 0.6));
-  var spread = 0.42;
-  c.beginPath();
-  c.moveTo(b[0], b[1]);
-  c.lineTo(b[0] - Math.cos(ang - spread) * head, b[1] - Math.sin(ang - spread) * head);
-  c.moveTo(b[0], b[1]);
-  c.lineTo(b[0] - Math.cos(ang + spread) * head, b[1] - Math.sin(ang + spread) * head);
-  c.stroke();
+  function drawHead(at, from) {
+    var ang = Math.atan2(at[1] - from[1], at[0] - from[0]);
+    var segLen = Math.hypot(at[0] - from[0], at[1] - from[1]);
+    var head = clamp(Math.max(14, el.strokeWidth * 4.2), 12, Math.max(12, segLen * 0.6));
+    var spread = 0.42;
+    c.beginPath();
+    c.moveTo(at[0], at[1]);
+    c.lineTo(at[0] - Math.cos(ang - spread) * head, at[1] - Math.sin(ang - spread) * head);
+    c.moveTo(at[0], at[1]);
+    c.lineTo(at[0] - Math.cos(ang + spread) * head, at[1] - Math.sin(ang + spread) * head);
+    c.stroke();
+  }
+  var last = pts[pts.length - 1];
+  var prev = pts[pts.length - 2];
+  var effFrom = prev;
+  if (style === 'elbow') effFrom = [last[0], prev[1]];
+  var heads = el.arrowHead || 'end';
+  if (heads === 'end' || heads === 'both') drawHead(last, effFrom);
+  if (heads === 'both') {
+    var second = pts[1];
+    var effTo = second;
+    if (style === 'elbow') effTo = [second[0], pts[0][1]];
+    drawHead(pts[0], effTo);
+  }
 }
 function drawTextEl(c, el) {
   c.save();
@@ -387,7 +484,14 @@ function drawTextEl(c, el) {
 function drawImageEl(c, el) {
   var img = el._img;
   if (img && img.complete && img.naturalWidth) {
-    c.drawImage(img, 0, 0, el.w, el.h);
+    var cr = el.crop || { x: 0, y: 0, w: 1, h: 1 };
+    var sx = clamp(cr.x, 0, 1) * img.naturalWidth;
+    var sy = clamp(cr.y, 0, 1) * img.naturalHeight;
+    var sw = clamp(cr.w, 0.02, 1) * img.naturalWidth;
+    var sh = clamp(cr.h, 0.02, 1) * img.naturalHeight;
+    if (sx + sw > img.naturalWidth) sw = img.naturalWidth - sx;
+    if (sy + sh > img.naturalHeight) sh = img.naturalHeight - sy;
+    c.drawImage(img, sx, sy, Math.max(1, sw), Math.max(1, sh), 0, 0, el.w, el.h);
   } else {
     c.save();
     c.fillStyle = '#e9ecef'; c.fillRect(0, 0, el.w, el.h);
@@ -424,6 +528,50 @@ function handlePositions(el) {
     sw: worldFromLocal(el, 0, el.h), w: worldFromLocal(el, 0, el.h / 2),
     rotate: worldFromLocal(el, el.w / 2, -30 / camera.zoom)
   };
+}
+function drawSmartGuides() {
+  if (typeof gesture === 'undefined' || !gesture) return;
+  if (gesture.guideX == null && gesture.guideY == null) return;
+  var r = visibleWorldRect();
+  var c = ctx;
+  c.save();
+  c.strokeStyle = 'rgba(112,72,232,0.85)';
+  c.lineWidth = 1.4 / camera.zoom;
+  c.setLineDash([6 / camera.zoom, 5 / camera.zoom]);
+  c.beginPath();
+  if (gesture.guideX != null) {
+    c.moveTo(gesture.guideX, r.minY - 30);
+    c.lineTo(gesture.guideX, r.maxY + 30);
+  }
+  if (gesture.guideY != null) {
+    c.moveTo(r.minX - 30, gesture.guideY);
+    c.lineTo(r.maxX + 30, gesture.guideY);
+  }
+  c.stroke();
+  c.restore();
+}
+function drawLaser() {
+  if (!laserTrail.length) return false;
+  var now = performance.now();
+  laserTrail = laserTrail.filter(function (p) { return now - p.t < 900; });
+  if (!laserTrail.length) return false;
+  var c = ctx;
+  c.save();
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  for (var i = 1; i < laserTrail.length; i++) {
+    var age = (now - laserTrail[i].t) / 900;
+    var alpha = Math.max(0, 1 - age);
+    c.strokeStyle = 'rgba(219,39,119,' + (alpha * 0.9).toFixed(3) + ')';
+    c.lineWidth = 1 + alpha * 4;
+    c.beginPath();
+    c.moveTo(laserTrail[i - 1].x, laserTrail[i - 1].y);
+    c.lineTo(laserTrail[i].x, laserTrail[i].y);
+    c.stroke();
+  }
+  c.restore();
+  return true;
 }
 function drawMarqueeAndHandles() {
   var c = ctx;
@@ -469,8 +617,7 @@ function drawMarqueeAndHandles() {
       c.stroke();
       // extremos de linha/seta
       if ((el.type === 'line' || el.type === 'arrow') && el.points && el.points.length >= 2) {
-        el.points.forEach(function (pt, i) {
-          if (i !== 0 && i !== el.points.length - 1) return;
+        (el.type === 'arrow' ? arrowDisplayPoints(el) : el.points).forEach(function (pt, i) {
           var wp = worldFromLocal(el, pt[0], pt[1]);
           c.fillStyle = ACCENT;
           c.beginPath(); c.arc(wp.x, wp.y, 6 / camera.zoom, 0, Math.PI * 2); c.fill();

@@ -67,17 +67,30 @@ function svgTextLines(el, lines, x, y, fs, anchor) {
   var tspans = lines.map(function (ln, i) {
     return '<tspan x="' + x + '" dy="' + (i === 0 ? '0' : lh) + '">' + escapeXml(ln || ' ') + '</tspan>';
   }).join('');
-  return '<text x="' + x + '" y="' + y + '" font-family="' + escapeHtml(FONT_STACK) + '" font-size="' + fs +
+  return '<text x="' + x + '" y="' + y + '" font-family="' + escapeHtml(FONT_STACKS[el.fontFamily] || FONT_STACK) + '" font-size="' + fs +
     '" font-weight="600" fill="' + escapeXml(el.stroke) + '" text-anchor="' + anchor + '">' + tspans + '</text>';
 }
 function elementToSVG(el) {
   var cx = el.x + el.w / 2, cy = el.y + el.h / 2;
   var open = '<g transform="translate(' + cx + ' ' + cy + ') rotate(' + (el.angle * 180 / Math.PI) +
-    ') translate(' + (-el.w / 2) + ' ' + (-el.h / 2) + ')" opacity="' + clamp(el.opacity == null ? 1 : el.opacity, 0, 1) + '">';
+    ') scale(' + (el.flipX ? -1 : 1) + ' ' + (el.flipY ? -1 : 1) + ') translate(' + (-el.w / 2) + ' ' + (-el.h / 2) + ')" opacity="' + clamp(el.opacity == null ? 1 : el.opacity, 0, 1) + '">';
   var common = 'stroke="' + escapeXml(el.stroke) + '" stroke-width="' + el.strokeWidth + '"' + dashAttr(el) +
     ' fill="' + (el.fill && el.fill !== 'transparent' ? escapeXml(el.fill) : 'none') + '" stroke-linejoin="round" stroke-linecap="round"';
   var body = '';
-  if (el.type === 'rect') {
+  if (el.type === 'frame') {
+    var frameFill = (el.fill && el.fill !== 'transparent') ? escapeXml(el.fill) : 'rgba(148,163,184,0.10)';
+    body = '<rect x="0" y="0" width="' + el.w + '" height="' + el.h + '" rx="' + clamp(el.cornerRadius || 8, 0, Math.min(el.w, el.h) / 2) + '" fill="' + frameFill + '" stroke="' + escapeXml(el.stroke) + '" stroke-width="' + el.strokeWidth + '" stroke-dasharray="10 7" stroke-linejoin="round"/>';
+    if (el.label) {
+      body += svgTextLines(el, el.label.split('\n'), 12, labelFontSize(el) + 10, labelFontSize(el), 'start');
+    }
+  } else if (el.type === 'sticky') {
+    body = '<rect x="0" y="0" width="' + el.w + '" height="' + el.h + '" rx="' + clamp(Math.min(10, el.cornerRadius || 8), 0, Math.min(el.w, el.h) / 2) + '" ' + common + '/>';
+    body += '<path d="M' + (el.w - 20) + ' ' + el.h + ' L' + el.w + ' ' + (el.h - 20) + ' L' + el.w + ' ' + el.h + ' Z" fill="rgba(0,0,0,0.12)"/>';
+    if (el.label) {
+      var sinfo = wrapLabel(el);
+      body += svgTextLines(el, sinfo.lines, 12, sinfo.fontSize + 12, sinfo.fontSize, 'start');
+    }
+  } else if (el.type === 'rect') {
     body = '<rect x="0" y="0" width="' + el.w + '" height="' + el.h + '" rx="' + clamp(el.cornerRadius || 0, 0, Math.min(el.w, el.h) / 2) + '" ' + common + '/>';
   } else if (el.type === 'ellipse') {
     body = '<ellipse cx="' + (el.w / 2) + '" cy="' + (el.h / 2) + '" rx="' + (el.w / 2) + '" ry="' + (el.h / 2) + '" ' + common + '/>';
@@ -85,17 +98,46 @@ function elementToSVG(el) {
     var poly = shapePolygon(el);
     body = '<polygon points="' + poly.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '" ' + common + '/>';
   } else if (el.type === 'line' || el.type === 'arrow') {
-    body = '<polyline points="' + el.points.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '" ' + common + '/>';
-    if (el.type === 'arrow' && el.points.length >= 2) {
-      var a = el.points[el.points.length - 2], b2 = el.points[el.points.length - 1];
-      var ang = Math.atan2(b2[1] - a[1], b2[0] - a[0]);
-      var segLen = Math.hypot(b2[0] - a[0], b2[1] - a[1]);
-      var head = clamp(Math.max(14, el.strokeWidth * 4.2), 12, Math.max(12, segLen * 0.6));
-      var spread = 0.42;
-      var p1 = [b2[0] - Math.cos(ang - spread) * head, b2[1] - Math.sin(ang - spread) * head];
-      var p2 = [b2[0] - Math.cos(ang + spread) * head, b2[1] - Math.sin(ang + spread) * head];
-      body += '<path d="M' + p1[0] + ' ' + p1[1] + ' L' + b2[0] + ' ' + b2[1] + ' L' + p2[0] + ' ' + p2[1] + '" fill="none" stroke="' +
+    var dpts = el.type === 'arrow' ? arrowDisplayPoints(el) : el.points;
+    var astyle = el.arrowStyle || 'straight';
+    var pathCommon = common.replace(/fill="[^"]*"/, 'fill="none"');
+    function headSvg(at, from) {
+      var ang2 = Math.atan2(at[1] - from[1], at[0] - from[0]);
+      var seg2 = Math.hypot(at[0] - from[0], at[1] - from[1]);
+      var hd = clamp(Math.max(14, el.strokeWidth * 4.2), 12, Math.max(12, seg2 * 0.6));
+      var sp2 = 0.42;
+      var q1 = [at[0] - Math.cos(ang2 - sp2) * hd, at[1] - Math.sin(ang2 - sp2) * hd];
+      var q2 = [at[0] - Math.cos(ang2 + sp2) * hd, at[1] - Math.sin(ang2 + sp2) * hd];
+      return '<path d="M' + q1[0] + ' ' + q1[1] + ' L' + at[0] + ' ' + at[1] + ' L' + q2[0] + ' ' + q2[1] + '" fill="none" stroke="' +
         escapeXml(el.stroke) + '" stroke-width="' + el.strokeWidth + '" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    if (astyle === 'curve' && dpts.length > 2) {
+      var cd = 'M' + dpts[0][0] + ' ' + dpts[0][1];
+      for (var ci = 1; ci < dpts.length - 1; ci++) {
+        var cmx = (dpts[ci][0] + dpts[ci + 1][0]) / 2;
+        var cmy = (dpts[ci][1] + dpts[ci + 1][1]) / 2;
+        cd += ' Q' + dpts[ci][0] + ' ' + dpts[ci][1] + ' ' + cmx + ' ' + cmy;
+      }
+      cd += ' L' + dpts[dpts.length - 1][0] + ' ' + dpts[dpts.length - 1][1];
+      body = '<path d="' + cd + '" ' + pathCommon + '/>';
+    } else if (astyle === 'elbow') {
+      var epts = [dpts[0]];
+      for (var ej = 1; ej < dpts.length; ej++) {
+        epts.push([dpts[ej][0], dpts[ej - 1][1]]);
+        epts.push([dpts[ej][0], dpts[ej][1]]);
+      }
+      body = '<polyline points="' + epts.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '" ' + pathCommon + '/>';
+    } else {
+      body = '<polyline points="' + dpts.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '" ' + pathCommon + '/>';
+    }
+    if (el.type === 'arrow' && dpts.length >= 2) {
+      var heads = el.arrowHead || 'end';
+      var fromEnd = astyle === 'elbow' ? [dpts[dpts.length - 1][0], dpts[dpts.length - 2][1]] : dpts[dpts.length - 2];
+      if (heads === 'end' || heads === 'both') body += headSvg(dpts[dpts.length - 1], fromEnd);
+      if (heads === 'both') {
+        var fromStart = astyle === 'elbow' ? [dpts[1][0], dpts[0][1]] : dpts[1];
+        body += headSvg(dpts[0], fromStart);
+      }
     }
   } else if (el.type === 'freedraw') {
     // caminho suavizado por pontos médios
@@ -111,7 +153,13 @@ function elementToSVG(el) {
     var tl = (el.text || '').split('\n');
     body = svgTextLines(el, tl, 0, el.fontSize, el.fontSize, 'start');
   } else if (el.type === 'image') {
-    body = '<image href="' + el.src + '" x="0" y="0" width="' + el.w + '" height="' + el.h + '" preserveAspectRatio="none"/>';
+    var cr = el.crop || { x: 0, y: 0, w: 1, h: 1 };
+    var cw2 = clamp(cr.w, 0.02, 1);
+    var ch2 = clamp(cr.h, 0.02, 1);
+    var clipId = 'crop-' + el.id;
+    body = '<defs><clipPath id="' + clipId + '"><rect x="0" y="0" width="' + el.w + '" height="' + el.h + '"/></clipPath></defs>' +
+      '<g clip-path="url(#' + clipId + ')"><image href="' + el.src + '" x="' + (-clamp(cr.x, 0, 1) * el.w) + '" y="' + (-clamp(cr.y, 0, 1) * el.h) + '" width="' + (el.w / cw2) + '" height="' + (el.h / ch2) + '" preserveAspectRatio="none"/></g>' +
+      '<rect x="0" y="0" width="' + el.w + '" height="' + el.h + '" fill="none" stroke="rgba(35,35,56,0.25)" stroke-width="1.2"/>';
   }
   if (el.label && ['rect', 'ellipse', 'diamond', 'triangle', 'star'].indexOf(el.type) !== -1) {
     var info = wrapLabel(el);
@@ -139,6 +187,25 @@ function exportSVG() {
   downloadBlob(blob, sanitizeFilename(board.name) + '.svg');
   closeAllPopups();
   toast('SVG exportado');
+}
+function shareDrawingPNG() {
+  var off = renderToCanvas(2, true);
+  if (!off) { toast('Desenhe algo primeiro'); return; }
+  var filename = sanitizeFilename(board.name) + '.png';
+  if (off.toBlob) {
+    off.toBlob(async function (blob) {
+      if (!blob) return;
+      var file = new File([blob], filename, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: board.name }); }
+        catch (e) { /* cancelado */ }
+      } else {
+        downloadBlob(blob, filename);
+        toast('PNG baixado (compartilhar não suportado aqui)');
+      }
+      closeAllPopups();
+    }, 'image/png');
+  }
 }
 function exportJSON() {
   if (!board) return;
