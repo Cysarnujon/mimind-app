@@ -50,12 +50,6 @@ jobs:
           ./gradlew assembleDebug --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk ../SynapseSuite.apk
 
-      - name: Enviar APK para Artefatos
-        uses: actions/upload-artifact@v4
-        with:
-          name: SynapseSuite-APK
-          path: SynapseSuite.apk
-
       - name: Criar Release no GitHub
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/heads/main')
